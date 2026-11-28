@@ -3,7 +3,13 @@
     <div v-for="channel in channels" :key="channel.id" class="channel-item-inline">
       <!-- 还没订阅：显示添加按钮 -->
       <div v-if="!channel.subscription" class="add-btn-inline">
-        <t-button size="small" variant="dashed" :disabled="channel.status === 0" @click="$emit('add', { messageType: messageType, channel: channel })">
+        <t-button
+          size="small"
+          variant="dashed"
+          :loading="isAdding(channel.id)"
+          :disabled="channel.status === 0 || isAdding(channel.id)"
+          @click="$emit('add', { messageType: messageType, channel: channel })"
+        >
           <t-icon name="add" size="14px" />
           {{ channel.name }}
         </t-button>
@@ -46,8 +52,13 @@ export default Vue.extend({
     channels: { type: Array, default: () => [] },
     messageType: { type: String, required: true },
     channelType: { type: String, required: true },
+    addingKeys: { type: Object, default: () => ({}) },
   },
   methods: {
+    isAdding(channelId: string): boolean {
+      const key = `${this.messageType}::${channelId}`;
+      return Boolean(this.addingKeys && this.addingKeys[key]);
+    },
     parseJSON(text: string) {
       if (!text) return null;
       try {

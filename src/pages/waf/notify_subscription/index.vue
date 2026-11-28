@@ -39,6 +39,7 @@
               :channels="row.channels[ct.type]"
               :message-type="row.messageType"
               :channel-type="ct.type"
+              :adding-keys="addingKeys"
               @add="onCellAdd"
               @toggle="onCellToggle"
               @edit-recipients="onCellEditRecipients"
@@ -241,6 +242,8 @@ export default Vue.extend({
       batchConfigChannelType: '',
       batchConfigChannelName: '',
       globalDialogVisible: false,
+      addingKeys: {} as Record<string, boolean>,
+      batchAdding: false,
     };
   },
   computed: {
@@ -481,6 +484,11 @@ export default Vue.extend({
       this.confirmVisible = true;
     },
     async addSubscription(messageType: string, channelId: string, recipients: string, silent = false) {
+      const lockKey = `${messageType}::${channelId}`;
+      if (this.addingKeys[lockKey]) {
+        return false;
+      }
+      this.$set(this.addingKeys, lockKey, true);
       try {
         const data = {
           message_type: messageType,
@@ -512,6 +520,8 @@ export default Vue.extend({
         }
         await this.loadSubscriptionList();
         return false;
+      } finally {
+        this.$delete(this.addingKeys, lockKey);
       }
     },
     async updateSubscription(subscriptionId: string, recipients: string) {
@@ -604,42 +614,50 @@ export default Vue.extend({
     },
     // 批量增加订阅
     async handleBatchAdd(channelType: string) {
+      if (this.batchAdding) {
+        return;
+      }
       const channelsOfType = this.getChannelsByType(channelType);
       if (channelsOfType.length === 0) {
         MessagePlugin.warning(`当前没有可用的${this.getChannelTypeName(channelType)}渠道`);
         return;
       }
 
-      let successCount = 0;
-      let failCount = 0;
+      this.batchAdding = true;
+      try {
+        let successCount = 0;
+        let failCount = 0;
 
-      // 为所有消息类型和该类型的所有渠道添加订阅
-      for (const messageType of this.messageTypes) {
-        for (const channel of channelsOfType) {
-          const subscription = this.getSubscription(messageType.type, channel.id);
-          if (!subscription && channel.status === 1) {
-            const result = await this.addSubscription(messageType.type, channel.id, '', true); // silent模式
-            if (result) {
-              successCount++;
-            } else {
-              failCount++;
+        // 为所有消息类型和该类型的所有渠道添加订阅
+        for (const messageType of this.messageTypes) {
+          for (const channel of channelsOfType) {
+            const subscription = this.getSubscription(messageType.type, channel.id);
+            if (!subscription && channel.status === 1) {
+              const result = await this.addSubscription(messageType.type, channel.id, '', true); // silent模式
+              if (result) {
+                successCount++;
+              } else {
+                failCount++;
+              }
             }
           }
         }
-      }
 
-      // 显示汇总结果
-      if (successCount > 0 || failCount > 0) {
-        const channelName = this.getChannelTypeName(channelType);
-        if (failCount === 0) {
-          MessagePlugin.success(this.$t('page.notify_subscription.batch_add_success', { channel: channelName, count: successCount }));
-        } else if (successCount === 0) {
-          MessagePlugin.error(this.$t('page.notify_subscription.batch_add_failed', { channel: channelName, count: failCount }));
+        // 显示汇总结果
+        if (successCount > 0 || failCount > 0) {
+          const channelName = this.getChannelTypeName(channelType);
+          if (failCount === 0) {
+            MessagePlugin.success(this.$t('page.notify_subscription.batch_add_success', { channel: channelName, count: successCount }));
+          } else if (successCount === 0) {
+            MessagePlugin.error(this.$t('page.notify_subscription.batch_add_failed', { channel: channelName, count: failCount }));
+          } else {
+            MessagePlugin.warning(this.$t('page.notify_subscription.batch_add_partial', { channel: channelName, success: successCount, fail: failCount }));
+          }
         } else {
-          MessagePlugin.warning(this.$t('page.notify_subscription.batch_add_partial', { channel: channelName, success: successCount, fail: failCount }));
+          MessagePlugin.info(this.$t('page.notify_subscription.batch_add_already_exist', { channel: this.getChannelTypeName(channelType) }));
         }
-      } else {
-        MessagePlugin.info(this.$t('page.notify_subscription.batch_add_already_exist', { channel: this.getChannelTypeName(channelType) }));
+      } finally {
+        this.batchAdding = false;
       }
     },
     // 批量删除订阅
