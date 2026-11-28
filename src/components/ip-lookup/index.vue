@@ -90,7 +90,7 @@
                   <!-- 威胁情报的误报只能在本地排除：订阅源是全量快照，手工从防火墙删掉下次同步就回来。
                        这里直接带上 hit.matched(实际命中的那条原文，可能是网段)去排除，
                        用户不必自己判断该排单IP还是整段——排错了方向是最常见的"排了没生效" -->
-                  <a v-if="hit.source === 'threat_ip'" class="ipl-exclude-link" @click="openExclude(hit)">
+                  <a v-if="hit.source === 'threat_ip' && hit.effect === 'block'" class="ipl-exclude-link" @click="openExclude(hit)">
                     {{ $t('common.ip_lookup.exclude_btn') }}
                   </a>
                   <t-button
@@ -107,6 +107,21 @@
                 </div>
                 <div v-if="hit.detail" class="ipl-detail">{{ hit.detail }}</div>
               </div>
+            </div>
+
+            <!-- 当前未命中启用中的威胁情报，但 ip_tags 留存历史触发记录：解释为何首页/日志仍挂标签 -->
+            <div v-if="showHistoryThreatHint" class="ipl-history-box">
+              <div class="ipl-history-title">{{ $t('common.ip_lookup.history_threat_title') }}</div>
+              <div class="ipl-history-list">
+                <div v-for="(item, idx) in result.history_threat_tags" :key="idx" class="ipl-history-item">
+                  <t-tag theme="warning" variant="light" size="small">{{ item.tag }}</t-tag>
+                  <span class="ipl-history-meta">{{ $t('common.ip_lookup.history_threat_count', { count: item.count }) }}</span>
+                  <span v-if="item.latest_time" class="ipl-history-meta">
+                    {{ $t('common.ip_lookup.history_threat_latest', { time: item.latest_time }) }}
+                  </span>
+                </div>
+              </div>
+              <div class="ipl-history-reason">{{ $t('common.ip_lookup.history_threat_reason') }}</div>
             </div>
 
             <!-- 排除表单：就地填，不跳页 -->
@@ -253,7 +268,7 @@ export default Vue.extend({
       groupState: {},
       partialDone: false,
       ip: '',
-      result: { ip: '', location: '', query_note: '', hits: [], degraded: [] },
+      result: { ip: '', location: '', query_note: '', hits: [], degraded: [], history_threat_tags: [] },
       hostDic: {},
       hostLoading: false,
       // 全局网站在库里是一条普通站点记录，code 是 uuid。
@@ -329,6 +344,12 @@ export default Vue.extend({
     systemLayerText() {
       return this.systemLayerHits.map((h) => `${h.source_name}｜${h.scope}`).join('；');
     },
+    hasActiveThreatHit() {
+      return (this.result.hits || []).some((h) => h.source === 'threat_ip' && h.effect === 'block');
+    },
+    showHistoryThreatHint() {
+      return !this.hasActiveThreatHit && (this.result.history_threat_tags || []).length > 0;
+    },
   },
   watch: {
     value(v) {
@@ -340,7 +361,7 @@ export default Vue.extend({
       this.ip = ip || this.value || '';
       this.queried = false;
       this.actionMode = '';
-      this.result = { ip: '', location: '', query_note: '', hits: [], degraded: [] };
+      this.result = { ip: '', location: '', query_note: '', hits: [], degraded: [], history_threat_tags: [] };
       this.visible = true;
       // 带着 IP 进来的（从日志点过来）直接出结果，不用再点一次查询
       if (this.ip) this.$nextTick(this.doQuery);
@@ -360,7 +381,7 @@ export default Vue.extend({
 
       this.loading = true;
       this.partialDone = false;
-      this.result = { ip, location: '', query_note: '', hits: [], degraded: [] };
+      this.result = { ip, location: '', query_note: '', hits: [], degraded: [], history_threat_tags: [] };
       const state = {};
       this.groups.forEach((g) => {
         state[g.key] = 'doing';
@@ -382,6 +403,9 @@ export default Vue.extend({
             if (d.location && !this.result.location) this.result.location = d.location;
             this.result.hits = this.result.hits.concat(d.hits || []);
             this.result.degraded = this.result.degraded.concat(d.degraded || []);
+            if (d.history_threat_tags && d.history_threat_tags.length) {
+              this.result.history_threat_tags = this.result.history_threat_tags.concat(d.history_threat_tags);
+            }
             this.$set(this.groupState, g.key, 'done');
             // 每批回来就先渲染，用户能立刻看到已完成部分
             this.queried = true;
@@ -740,6 +764,47 @@ export default Vue.extend({
 
 .ipl-detail {
   margin-top: 4px;
+  font-size: 12px;
+  color: var(--td-text-color-secondary);
+  line-height: 1.6;
+}
+
+.ipl-history-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--td-radius-default);
+  background: var(--td-bg-color-secondarycontainer);
+  border-left: 3px solid var(--td-warning-color);
+}
+
+.ipl-history-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--td-text-color-primary);
+}
+
+.ipl-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ipl-history-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.ipl-history-meta {
+  color: var(--td-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ipl-history-reason {
+  margin-top: 8px;
   font-size: 12px;
   color: var(--td-text-color-secondary);
   line-height: 1.6;
