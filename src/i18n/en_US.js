@@ -3874,13 +3874,17 @@ export default {
       response_header: "Response Header Information",
       response_content: "Response Content",
       content_priority: "Content Priority",
+      content_priority_warn_403: "Also handles origin 403",
       content_priority_option: {
-        samwaf: "SamWaf Template First",
+        waf_only: "WAF Blocks Only",
         backend: "Backend Response First",
+        samwaf: "Always Override Backend",
       },
       content_priority_desc: {
-        samwaf: "SamWaf Template First (default): whenever this rule matches, the custom template below always replaces the content returned by the backend.",
-        backend: "Backend Response First: if the backend already returned a body (for example an API JSON error payload), it is passed through as-is, keeping the backend body, status code and Content-Type. The custom template is used only when the backend returns no body.",
+        waf_only: "WAF Blocks Only (default for new 403): used only when SamWaf blocks the request; status codes returned by the origin (such as IIS/Nginx 403 or app permission errors) are always passed through as-is, even with an empty body.",
+        backend: "Backend Response First (default for new non-403): if the backend already returned a body (for example an API JSON error payload), it is passed through as-is, keeping the backend body, status code and Content-Type. The custom template is used only when the backend returns no body.",
+        samwaf: "Always Override Backend: whenever this rule matches, the custom template below always replaces the content returned by the backend.",
+        attack_type_locked: "Note: templates bound to a specific attack type apply only to WAF blocks and never override responses from the origin.",
         note: "Note: this option only affects status codes actually returned by the backend (such as a 403/404/500 from your own application). Blocks made by the WAF itself (never reaching the backend, e.g. CC attacks or rule hits) always use the custom template.",
       },
       editor_mode: {

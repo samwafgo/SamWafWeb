@@ -37,7 +37,14 @@
             <span>{{ row.blocking_type === 'backend_unavailable' ? $t('page.blocking_page.backend_unavailable.response_code') : row.response_code }}</span>
           </template>
           <template #content_priority="{ row }">
-            <span>{{ getContentPriorityLabel(row.content_priority) }}</span>
+            <div class="priority-cell">
+              <t-tag :theme="getContentPriorityTheme(row)" variant="light" size="small">
+                {{ getContentPriorityLabel(getEffectiveContentPriority(row)) }}
+              </t-tag>
+              <t-tag v-if="isOrigin403OverrideRow(row)" theme="warning" variant="light" size="small">
+                {{ $t('page.blocking_page.content_priority_warn_403') }}
+              </t-tag>
+            </div>
           </template>
           <template #response_header="{ row }">
              <span v-for="header in JSON.parse(row.response_header)">{{ header.name }}={{ header.value }}  </span>
@@ -79,7 +86,7 @@
                     </t-form-item>
 
                       <t-form-item :label="$t('page.blocking_page.attack_type')" name="attack_type">
-                        <t-select v-model="formData.attack_type" clearable :style="{ width: '480px' }">
+                        <t-select v-model="formData.attack_type" clearable :style="{ width: '480px' }" @change="handleAddAttackTypeChange">
                           <t-option v-for="item in attack_type_options" :value="item.value" :label="item.label" :key="item.value">
                             {{ item.label }}
                           </t-option>
@@ -87,19 +94,21 @@
                     </t-form-item>
 
                       <t-form-item :label="$t('page.blocking_page.response_code')" name="response_code">
-                        <t-input :style="{ width: '480px' }" v-model="formData.response_code" ></t-input>
+                        <t-input :style="{ width: '480px' }" v-model="formData.response_code" @change="handleAddResponseCodeChange" ></t-input>
                     </t-form-item>
 
                       <t-form-item :label="$t('page.blocking_page.content_priority')" name="content_priority">
                         <div :style="{ width: '480px' }">
-                          <t-radio-group v-model="formData.content_priority">
+                          <t-radio-group v-model="formData.content_priority" :disabled="Boolean(formData.attack_type)" @change="addPriorityTouched = true">
                             <t-radio-button v-for="item in content_priority_options" :value="item.value" :key="item.value">
                               {{ item.label }}
                             </t-radio-button>
                           </t-radio-group>
                           <div class="priority-tip">
-                            <div>{{ $t('page.blocking_page.content_priority_desc.samwaf') }}</div>
+                            <div v-if="formData.attack_type" class="priority-tip-lock">{{ $t('page.blocking_page.content_priority_desc.attack_type_locked') }}</div>
+                            <div>{{ $t('page.blocking_page.content_priority_desc.waf_only') }}</div>
                             <div>{{ $t('page.blocking_page.content_priority_desc.backend') }}</div>
+                            <div>{{ $t('page.blocking_page.content_priority_desc.samwaf') }}</div>
                             <div class="priority-tip-note">{{ $t('page.blocking_page.content_priority_desc.note') }}</div>
                           </div>
                         </div>
@@ -170,7 +179,7 @@
                       </t-form-item>
 
                         <t-form-item :label="$t('page.blocking_page.attack_type')" name="attack_type">
-                          <t-select v-model="formEditData.attack_type" clearable :style="{ width: '480px' }">
+                          <t-select v-model="formEditData.attack_type" clearable :style="{ width: '480px' }" @change="handleEditAttackTypeChange">
                             <t-option v-for="item in attack_type_options" :value="item.value" :label="item.label" :key="item.value">
                               {{ item.label }}
                             </t-option>
@@ -183,14 +192,16 @@
 
                         <t-form-item :label="$t('page.blocking_page.content_priority')" name="content_priority">
                           <div :style="{ width: '480px' }">
-                            <t-radio-group v-model="formEditData.content_priority">
+                            <t-radio-group v-model="formEditData.content_priority" :disabled="Boolean(formEditData.attack_type)">
                               <t-radio-button v-for="item in content_priority_options" :value="item.value" :key="item.value">
                                 {{ item.label }}
                               </t-radio-button>
                             </t-radio-group>
                             <div class="priority-tip">
-                              <div>{{ $t('page.blocking_page.content_priority_desc.samwaf') }}</div>
+                              <div v-if="formEditData.attack_type" class="priority-tip-lock">{{ $t('page.blocking_page.content_priority_desc.attack_type_locked') }}</div>
+                              <div>{{ $t('page.blocking_page.content_priority_desc.waf_only') }}</div>
                               <div>{{ $t('page.blocking_page.content_priority_desc.backend') }}</div>
+                              <div>{{ $t('page.blocking_page.content_priority_desc.samwaf') }}</div>
                               <div class="priority-tip-note">{{ $t('page.blocking_page.content_priority_desc.note') }}</div>
                             </div>
                           </div>
@@ -308,7 +319,7 @@
     response_code:'403',
     response_header:'',
     response_content:'',
-    content_priority:'samwaf',
+    content_priority:'waf_only',
 
   };
   const INITIAL_GLOBAL_RESPONSE_DATA = {
@@ -430,8 +441,8 @@
              },
 
             { title: this.$t('page.blocking_page.content_priority'),
-                    width: 180,
-                    ellipsis: true,
+                    width: 260,
+                    ellipsis: false,
                     colKey: 'content_priority',
              },
             { title: this.$t('page.blocking_page.response_header'),
@@ -502,9 +513,11 @@
         ],
         //内容优先级选项
         content_priority_options: [
-          { label: this.$t('page.blocking_page.content_priority_option.samwaf'), value: 'samwaf' },
+          { label: this.$t('page.blocking_page.content_priority_option.waf_only'), value: 'waf_only' },
           { label: this.$t('page.blocking_page.content_priority_option.backend'), value: 'backend' },
+          { label: this.$t('page.blocking_page.content_priority_option.samwaf'), value: 'samwaf' },
         ],
+        addPriorityTouched: false,
         //响应内容编辑区模式：code=HTML代码(默认) preview=样式预览
         previewModeAdd: 'code',
         previewModeEdit: 'code',
@@ -693,6 +706,49 @@
           Object.prototype.hasOwnProperty.call(demo, key) ? demo[key] : match,
         ));
       },
+      getEffectiveContentPriority(row) {
+        if (!row) return 'samwaf';
+        if (row.attack_type && String(row.attack_type).trim() !== '') {
+          return 'waf_only';
+        }
+        return row.content_priority || 'samwaf';
+      },
+      getContentPriorityTheme(row) {
+        const p = this.getEffectiveContentPriority(row);
+        if (p === 'waf_only') return 'success';
+        if (p === 'backend') return 'primary';
+        return 'default';
+      },
+      isOrigin403OverrideRow(row) {
+        if (!row || isGlobalResponseType(row.blocking_type)) return false;
+        if (row.attack_type && String(row.attack_type).trim() !== '') return false;
+        if (String(row.response_code || '').trim() !== '403') return false;
+        return this.getEffectiveContentPriority(row) !== 'waf_only';
+      },
+      defaultPriorityForCode(responseCode) {
+        return String(responseCode || '').trim() === '403' ? 'waf_only' : 'backend';
+      },
+      handleAddAttackTypeChange(val) {
+        if (val) {
+          this.formData.content_priority = 'waf_only';
+        } else if (!this.addPriorityTouched) {
+          this.formData.content_priority = this.defaultPriorityForCode(this.formData.response_code);
+        }
+      },
+      handleAddResponseCodeChange(val) {
+        if (this.formData.attack_type) {
+          this.formData.content_priority = 'waf_only';
+          return;
+        }
+        if (!this.addPriorityTouched) {
+          this.formData.content_priority = this.defaultPriorityForCode(val);
+        }
+      },
+      handleEditAttackTypeChange(val) {
+        if (val) {
+          this.formEditData.content_priority = 'waf_only';
+        }
+      },
       getContentPriorityLabel(contentPriority) {
         const option = this.content_priority_options.find(opt => opt.value === (contentPriority || 'samwaf'));
         return option ? option.label : contentPriority;
@@ -796,6 +852,7 @@
       handleAdd() {
         this.addFormVisible = true
         this.previewModeAdd = 'code'
+        this.addPriorityTouched = false
         this.formData = { ...INITIAL_DATA };
         this.response_header_list = [{
           name:"Content-Type",
@@ -814,6 +871,9 @@
             return
           }
           that.formData.response_header = JSON.stringify(this.response_header_list);
+          if (that.formData.attack_type) {
+            that.formData.content_priority = 'waf_only';
+          }
           let postdata = {
             ...that.formData
           }
@@ -852,6 +912,9 @@
             return
           }
           that.formEditData.response_header = JSON.stringify(this.response_header_list);
+          if (that.formEditData.attack_type) {
+            that.formEditData.content_priority = 'waf_only';
+          }
           let postdata = {
             ...that.formEditData
           }
@@ -939,8 +1002,10 @@
                 ...that.detail_data,
                 // 确保 attack_type 为空值时显示为空字符串，匹配"通用"选项
                 attack_type: that.detail_data.attack_type || '',
-                // 老数据没有该字段，按默认的"优先使用SamWaf自定义模版"回填
-                content_priority: that.detail_data.content_priority || 'samwaf'
+                // 指定攻击类型固定为 waf_only；老数据没有该字段，按运行态的"强制覆盖后端(samwaf)"回填
+                content_priority: that.detail_data.attack_type
+                  ? 'waf_only'
+                  : (that.detail_data.content_priority || 'samwaf')
               }
             }
           })
@@ -971,11 +1036,23 @@
     width: 360px;
   }
 
+  .priority-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
   .priority-tip {
     margin-top: 8px;
     font-size: 12px;
     line-height: 20px;
     color: var(--td-text-color-secondary);
+
+    .priority-tip-lock {
+      margin-bottom: 4px;
+      color: var(--td-warning-color);
+    }
 
     .priority-tip-note {
       margin-top: 4px;
