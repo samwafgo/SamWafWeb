@@ -268,39 +268,42 @@ export default Vue.extend({
        columns: [
         {
           title:  this.$t('page.attack_log.source_ip'),
-          width: 200,
+          width: 180,
           ellipsis: true,
           colKey: 'ip',
           cell: 'ip',
         },
         {
           title:  this.$t('page.attack_log.deny_num'),
-          width: 60,
+          width: 110,
           ellipsis: true,
           colKey: 'deny_num',
+          sorter: true,
         },
         {
           title:this.$t('page.attack_log.pass_num'),
-          width: 60,
+          width: 90,
           ellipsis: true,
           colKey: 'pass_num',
         },
         {
           title: this.$t('page.attack_log.first_time'),
-          width: 100,
+          width: 165,
           ellipsis: true,
           colKey: 'first_time',
+          sorter: true,
         },
         {
           title: this.$t('page.attack_log.latest_time'),
           align: 'left',
-          width: 100,
+          width: 165,
           ellipsis: true,
           colKey: 'latest_time',
+          sorter: true,
         },
         {
           title: this.$t('page.attack_log.ip_total_tag'),
-          width: 150,
+          width: 180,
           ellipsis: true,
           colKey: 'ip_total_tag',
         },
@@ -334,10 +337,10 @@ export default Vue.extend({
       table:{
         multipleSort:true
       },
-      //排序字段
+      //排序字段（默认按最新访问时间倒序，与后端默认一致）
       sorts: {
-        sortBy:"create_time",
-        descending:true,
+        sortBy: 'latest_time',
+        descending: true,
       },
       //筛选字段
       filters:{
@@ -644,9 +647,14 @@ export default Vue.extend({
       })
     },
     getList(keyword) {
+      if (keyword === 'all') {
+        this.pagination.current = 1;
+      }
       attackIpListApi({
         pageSize: this.pagination.pageSize,
         pageIndex: this.pagination.current,
+        sort_by: this.sorts.sortBy || 'latest_time',
+        sort_descending: this.sorts.descending ? 'desc' : 'asc',
         ...this.attackSearchformData
       }).then((res) => {
         let resdata = res
@@ -775,20 +783,22 @@ export default Vue.extend({
     },
     //Jump Url
     /**
-     * table 排序
+     * table 排序（服务端排序，切换时重置回第一页）
      */
     onSortChange(sorter){
-      let that = this
-
-      if (sorter != undefined){
-        this.sorts.sortBy= sorter.sortBy
-        that.sorts.descending= sorter.descending
-
-      }else{
-        that.sorts.sortBy="create_time"
-        that.sorts.descending= true
+      if (sorter && sorter.sortBy){
+        this.sorts = {
+          sortBy: sorter.sortBy,
+          descending: !!sorter.descending,
+        };
+      } else {
+        this.sorts = {
+          sortBy: 'latest_time',
+          descending: true,
+        };
       }
-      this.getList("")
+      this.pagination.current = 1;
+      this.getList("");
     },
     /**
      * 访客身份筛选
