@@ -23,7 +23,7 @@
       <div class="table-container">
         <t-table 
           :columns="columns" 
-          :data="filteredAndSortedData" 
+          :data="pagedData" 
           :rowKey="rowKey" 
           :verticalAlign="verticalAlign" 
           :hover="hover"
@@ -32,8 +32,9 @@
           @page-change="rehandlePageChange"
           @sort-change="handleSortChange"
           @filter-change="handleFilterChange"
+          :filter-value="filterValue"
           :sort="sortInfo" 
-          :pagination="pagination">
+          :pagination="tablePagination">
 
           <template #name="{ row }">
             <t-icon v-if="row.is_dir" name="folder" style="margin-right: 8px;"></t-icon>
@@ -112,7 +113,7 @@ export default Vue.extend({
           width: 300,
           ellipsis: true,
           colKey: 'name',
-          sortable: true,
+          sorter: true,
           filter: {
             type: 'input',
             resetValue: '',
@@ -127,7 +128,7 @@ export default Vue.extend({
           width: 400,
           ellipsis: true,
           colKey: 'path',
-          sortable: true,
+          sorter: true,
           filter: {
             type: 'input',
             resetValue: '',
@@ -141,19 +142,14 @@ export default Vue.extend({
           width: 120,
           ellipsis: true,
           colKey: 'size',
-          sortable: true,
+          sorter: true,
         },
         {
           title: this.$t('page.filemanage.label_size_bytes'),
           width: 150,
           ellipsis: true,
           colKey: 'size_bytes',
-          sortable: true,
-          sorter: (a, b) => {
-            const aNum = parseInt(a.size_bytes) || 0;
-            const bNum = parseInt(b.size_bytes) || 0;
-            return aNum - bNum;
-          }
+          sorter: true,
         },
         {
           title: this.$t('page.filemanage.label_description'),
@@ -161,7 +157,7 @@ export default Vue.extend({
           width: 300,
           ellipsis: true,
           colKey: 'description',
-          sortable: true,
+          sorter: true,
           filter: {
             type: 'input',
             resetValue: '',
@@ -189,7 +185,7 @@ export default Vue.extend({
           width: 180,
           ellipsis: true,
           colKey: 'mod_time',
-          sortable: true,
+          sorter: true,
         },
        
       ],
@@ -215,66 +211,90 @@ export default Vue.extend({
       }
       return '';
     },
-    // 计算过滤和排序后的数据
-    filteredAndSortedData() {
+    // 计算过滤和排序后的全量数据（纯计算，无副作用）
+    filteredAndSortedAll() {
       let result = [...this.originalData];
-       
-      
+
       // 应用表头过滤
-      Object.keys(this.filterValue).forEach(key => {
-        const filterVal = this.filterValue[key];
+      const activeFilters = this.filterValue || {};
+      Object.keys(activeFilters).forEach(key => {
+        const filterVal = activeFilters[key];
         if (filterVal !== undefined && filterVal !== '' && filterVal !== null) {
           if (key === 'can_delete') {
             result = result.filter(item => item[key] === filterVal);
           } else if (typeof filterVal === 'string') {
             const filterTerm = filterVal.toLowerCase();
-            result = result.filter(item => 
+            result = result.filter(item =>
               item[key] && item[key].toString().toLowerCase().includes(filterTerm)
             );
           }
         }
       });
-      
+
       // 应用排序
-      if (this.sortInfo.sortBy) {
+      if (this.sortInfo && this.sortInfo.sortBy) {
+        const sortBy = this.sortInfo.sortBy;
+        const descending = Boolean(this.sortInfo.descending);
         result.sort((a, b) => {
-          const aVal = a[this.sortInfo.sortBy];
-          const bVal = b[this.sortInfo.sortBy];
-          
-          // 处理数字类型排序
-          if (this.sortInfo.sortBy === 'size_bytes') {
-            const aNum = parseInt(aVal) || 0;
-            const bNum = parseInt(bVal) || 0;
-            return this.sortInfo.descending ? bNum - aNum : aNum - bNum;
+          // 文件大小与字节大小统一按数值排序
+          if (sortBy === 'size_bytes' || sortBy === 'size') {
+            const aNum = parseInt(a.size_bytes, 10) || 0;
+            const bNum = parseInt(b.size_bytes, 10) || 0;
+            return descending ? bNum - aNum : aNum - bNum;
           }
-          
+
+          const aVal = a[sortBy];
+          const bVal = b[sortBy];
+
           // 处理日期类型排序
-          if (this.sortInfo.sortBy === 'mod_time') {
+          if (sortBy === 'mod_time') {
             const aDate = new Date(aVal).getTime() || 0;
             const bDate = new Date(bVal).getTime() || 0;
-            return this.sortInfo.descending ? bDate - aDate : aDate - bDate;
+            return descending ? bDate - aDate : aDate - bDate;
           }
-          
+
           // 处理字符串类型排序
           if (typeof aVal === 'string' && typeof bVal === 'string') {
             const comparison = aVal.localeCompare(bVal);
-            return this.sortInfo.descending ? -comparison : comparison;
+            return descending ? -comparison : comparison;
           }
-          
+
           // 处理其他类型
-          if (aVal < bVal) return this.sortInfo.descending ? 1 : -1;
-          if (aVal > bVal) return this.sortInfo.descending ? -1 : 1;
+          if (aVal < bVal) return descending ? 1 : -1;
+          if (aVal > bVal) return descending ? -1 : 1;
           return 0;
         });
       }
-      
-      // 更新分页总数
-      //this.pagination.total = result.length;
-      
-      // 应用分页
-      const start = (this.pagination.current - 1) * this.pagination.pageSize;
-      const end = start + this.pagination.pageSize;
-      return result.slice(start, end);
+
+      return result;
+    },
+    // 派生分页配置：总数随过滤结果同步，当前页自动钳位避免越界空白
+    tablePagination() {
+      const total = this.filteredAndSortedAll.length;
+      const pageSize = this.pagination.pageSize || 20;
+      const maxPage = Math.max(1, Math.ceil(total / pageSize));
+      const current = Math.min(Math.max(1, this.pagination.current || 1), maxPage);
+      return {
+        ...this.pagination,
+        pageSize,
+        current,
+        total,
+      };
+    },
+    // 当前页展示数据
+    pagedData() {
+      const start = (this.tablePagination.current - 1) * this.tablePagination.pageSize;
+      const end = start + this.tablePagination.pageSize;
+      return this.filteredAndSortedAll.slice(start, end);
+    }
+  },
+  watch: {
+    'filteredAndSortedAll.length'(newTotal) {
+      const pageSize = this.pagination.pageSize || 20;
+      const maxPage = Math.max(1, Math.ceil(newTotal / pageSize));
+      if (this.pagination.current > maxPage) {
+        this.pagination.current = maxPage;
+      }
     }
   },
   mounted() {
@@ -313,27 +333,31 @@ export default Vue.extend({
       this.searchformData.name = '';
       this.filterValue = {};
       this.sortInfo = {
-        sortBy: '',
-        descending: false
+        sortBy: 'size_bytes',
+        descending: true
       };
       this.pagination.current = 1;
     },
     // 处理排序变化
     handleSortChange(sortInfo) {
       this.sortInfo = {
-        sortBy: sortInfo.sortBy,
-        descending: sortInfo.descending
+        sortBy: sortInfo && sortInfo.sortBy ? sortInfo.sortBy : '',
+        descending: Boolean(sortInfo && sortInfo.descending)
       };
       this.pagination.current = 1; // 重置到第一页
     },
     // 处理过滤变化
     handleFilterChange(filterValue) {
-      this.filterValue = filterValue;
+      this.filterValue = filterValue || {};
       this.pagination.current = 1; // 重置到第一页
     },
     rehandlePageChange(curr) {
-      this.pagination.current = curr.current;
-      this.pagination.pageSize = curr.pageSize;
+      if (curr.pageSize !== this.pagination.pageSize) {
+        this.pagination.pageSize = curr.pageSize;
+        this.pagination.current = 1;
+      } else {
+        this.pagination.current = curr.current;
+      }
     },
     handleClickDelete({ row }) {
       // 直接存储ID字符串
