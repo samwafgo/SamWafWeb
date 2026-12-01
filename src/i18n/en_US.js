@@ -5177,7 +5177,17 @@ export default {
       delete_failed: "File deletion failed",
       filter_name_placeholder: "Filter by name",
       filter_path_placeholder: "Filter by path",
-      filter_description_placeholder: "Filter by description"
+      filter_description_placeholder: "Filter by description",
+      button_batch_delete: "Batch Delete",
+      button_select_all_deletable: "Select All Deletable",
+      button_clear_selection: "Clear Selection",
+      selected_summary: "Selected {count} file(s), total {size}",
+      batch_delete_confirm_header: "Confirm Batch Delete",
+      batch_delete_confirm_summary: "Are you sure you want to delete the following {count} file(s) ({size} total)? This cannot be undone!",
+      batch_delete_main_log_warning: "Selection includes primary log database local_log.db; deleting it will clear current logs and recreate an empty database.",
+      batch_delete_success: "Successfully deleted {count} file(s)",
+      batch_delete_partial: "Deleted {deleted} file(s), {failed} failed: {details}",
+      batch_delete_failed: "Batch delete failed"
     },
     right_setting: {
       page_setting: "System Configuration",

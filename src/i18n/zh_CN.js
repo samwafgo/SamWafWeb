@@ -5186,7 +5186,17 @@ export default {
       delete_failed: "文件删除失败",
       filter_name_placeholder: "过滤文件名",
       filter_path_placeholder: "过滤路径",
-      filter_description_placeholder: "过滤描述"
+      filter_description_placeholder: "过滤描述",
+      button_batch_delete: "批量删除",
+      button_select_all_deletable: "全选可删除",
+      button_clear_selection: "清空选择",
+      selected_summary: "已选 {count} 个文件，共 {size}",
+      batch_delete_confirm_header: "确认批量删除文件",
+      batch_delete_confirm_summary: "确定要删除以下 {count} 个文件（共 {size}）吗？删除后无法恢复！",
+      batch_delete_main_log_warning: "所选文件包含主日志数据库 local_log.db，删除后将清空当前日志并重新创建空库。",
+      batch_delete_success: "成功删除 {count} 个文件",
+      batch_delete_partial: "成功删除 {deleted} 个文件，失败 {failed} 个：{details}",
+      batch_delete_failed: "批量删除失败"
     },
     monitor: {
       alert_message: "系统监控页面，实时显示服务器的CPU、内存和磁盘使用情况",
