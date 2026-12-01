@@ -383,6 +383,12 @@ export default [
         meta: { title: 'menu.system.system_config_title' },
       },
       {
+        path: 'ConfigBackup',
+        name: 'ConfigBackup',
+        component: () => import('@/pages/waf/config_backup/index.vue'),
+        meta: { title: 'menu.system.config_backup_title' },
+      },
+      {
         path: 'UpgradeNotice',
         name: 'UpgradeNotice',
         component: () => import('@/pages/waf/upgradenotice/index.vue'),

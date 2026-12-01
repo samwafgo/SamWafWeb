@@ -8,7 +8,7 @@
             :style="{ marginBottom: '8px' }">
             <t-form-item :label="$t('page.access.audit.label_category')" name="category">
               <t-select v-model="searchformData.category" :style="{ width: '140px' }" clearable
-                :placeholder="$t('common.select_placeholder')">
+                :placeholder="$t('common.select_placeholder')" @change="onCategoryChange">
                 <t-option v-for="c in categoryOptions" :key="c" :value="c" :label="categoryLabel(c)"></t-option>
               </t-select>
             </t-form-item>
@@ -104,23 +104,39 @@ import Vue from 'vue';
 import { prefix } from '@/config/global';
 import { wafAccessAuditListApi } from '@/apis/access';
 
-const TUNNEL_EVENTS = ['config_tunnel_region', 'config_tunnel_ddns', 'config_tunnel_ddns_addresses', 'config_tunnel_ddns_resolution'];
-// 角色权限拒绝、静态目录变更与启动巡检
-const STATIC_ROOT_EVENTS = ['config_role_denied', 'config_static_root_change', 'config_static_root_review'];
-
-// 与后端 model/security_audit_log.go 的审计事件常量对应
-const EVENTS = [
+const ACCESS_EVENTS = [
   'login_ok', 'login_fail', 'otp_fail', 'locked', 'logout', 'kick',
   'ticket_issue', 'ticket_consume', 'ticket_replay', 'bad_return_to',
   'denied', 'bypass_ip', 'bypass_token',
-  'config_ssl_export_write', ...TUNNEL_EVENTS,
-  ...STATIC_ROOT_EVENTS,
-  // 网站密码访问（站点级密码那道门），与统一访问认证是两套独立功能，前缀也分开
+];
+const TUNNEL_EVENTS = ['config_tunnel_region', 'config_tunnel_ddns', 'config_tunnel_ddns_addresses', 'config_tunnel_ddns_resolution'];
+// 角色权限拒绝、静态目录变更与启动巡检
+const STATIC_ROOT_EVENTS = ['config_role_denied', 'config_static_root_change', 'config_static_root_review'];
+const CONFIG_BACKUP_EVENTS = ['config_backup_export', 'config_backup_import', 'config_backup_rollback'];
+const CONFIG_EVENTS = [
+  'config_ssl_export_write', 'config_batch_task_run', 'config_diag_package',
+  'config_security_report', 'config_log_export',
+  ...CONFIG_BACKUP_EVENTS, ...TUNNEL_EVENTS, ...STATIC_ROOT_EVENTS,
+];
+// 网站密码访问（站点级密码那道门），与统一访问认证是两套独立功能，前缀也分开
+const HTTPAUTH_EVENTS = [
   'httpauth_login_ok', 'httpauth_login_fail', 'httpauth_locked',
   'httpauth_kick', 'httpauth_expired', 'httpauth_denied',
+];
+const APP_EVENTS = [
   'app_add', 'app_edit', 'app_del', 'app_start', 'app_stop', 'app_restart',
   'app_upload', 'app_upgrade', 'app_rollback', 'app_clear_logs', 'app_op_denied',
 ];
+
+const CATEGORY_EVENTS = {
+  access: ACCESS_EVENTS,
+  config: CONFIG_EVENTS,
+  httpauth: HTTPAUTH_EVENTS,
+  app: APP_EVENTS,
+};
+
+// 与后端 model/security_audit_log.go 的审计事件常量对应
+const EVENTS = [...ACCESS_EVENTS, ...CONFIG_EVENTS, ...HTTPAUTH_EVENTS, ...APP_EVENTS];
 
 // 审计分类，与后端 AuditCategory* 常量对应
 const CATEGORIES = ['access', 'httpauth', 'config', 'app'];
@@ -173,7 +189,11 @@ export default Vue.extend({
       return this.$store.state.setting.isUseTabsRouter ? 48 : 0;
     },
     eventOptions() {
-      return this.searchformData.object_type === 'tunnel' ? TUNNEL_EVENTS : EVENTS;
+      if (this.searchformData.object_type === 'tunnel') return TUNNEL_EVENTS;
+      if (this.searchformData.category && CATEGORY_EVENTS[this.searchformData.category]) {
+        return CATEGORY_EVENTS[this.searchformData.category];
+      }
+      return EVENTS;
     },
   },
   watch: {
@@ -199,6 +219,11 @@ export default Vue.extend({
     },
   },
   methods: {
+    onCategoryChange() {
+      if (this.searchformData.event && !this.eventOptions.includes(this.searchformData.event)) {
+        this.searchformData.event = '';
+      }
+    },
     getContainer() {
       return document.querySelector('.tdesign-starter-layout');
     },
