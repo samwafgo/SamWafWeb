@@ -4,6 +4,9 @@
       <t-row justify="space-between">
         <div class="left-operation-container">
           <t-button @click="handleAdd">{{ $t('page.notify_channel.button_add') }}</t-button>
+          <t-button variant="outline" :style="{ marginLeft: '8px' }" @click="goToSubscription">
+            {{ $t('page.notify_channel.button_go_subscription') }}
+          </t-button>
         </div>
         <div class="right-operation-container">
           <t-form ref="form" :data="searchformData" :label-width="80" layout="inline" colon :style="{ marginBottom: '8px' }">
@@ -39,6 +42,22 @@
         </div>
       </t-row>
       <help-block :summary="$t('page.notify_channel.alert_message')" doc="guide/NotifyChannel" />
+      <t-alert
+        v-if="lastAddedChannelName"
+        theme="info"
+        close
+        :style="{ marginBottom: '12px' }"
+        @close="lastAddedChannelName = ''"
+      >
+        <template #message>
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <span>{{ $t('page.notify_channel.added_subscribe_guide', { name: lastAddedChannelName }) }}</span>
+            <t-button size="small" theme="primary" @click="goToSubscription">
+              {{ $t('page.notify_channel.button_go_subscription_now') }}
+            </t-button>
+          </div>
+        </template>
+      </t-alert>
       <div class="table-container">
         <t-table :columns="columns" :data="data" :rowKey="rowKey" :verticalAlign="verticalAlign" :hover="hover"
           :pagination="pagination" :loading="dataLoading" @page-change="rehandlePageChange" @change="rehandleChange"
@@ -565,6 +584,7 @@ export default Vue.extend({
     return {
       data: [],
       dataLoading: false,
+      lastAddedChannelName: '',
       value: 'first',
       columns: [
         { colKey: 'row-select', type: 'multiple', width: 50, fixed: 'left' },
@@ -641,6 +661,9 @@ export default Vue.extend({
     },
     rehandleChange(changeParams: any, triggerAndData: any) {
       console.log('统一Change', changeParams, triggerAndData);
+    },
+    goToSubscription() {
+      this.$router.push({ name: 'NotifySubscription' });
     },
     handleAdd() {
       this.formData = newFormData();
@@ -760,6 +783,7 @@ export default Vue.extend({
           const res = await addNotifyChannel(submitData);
           if (res.code === 0) {
             MessagePlugin.success(this.$t('page.notify_channel.add_success'));
+            this.lastAddedChannelName = submitData.name || '';
             this.addFormVisible = false;
             this.getList();
           } else {

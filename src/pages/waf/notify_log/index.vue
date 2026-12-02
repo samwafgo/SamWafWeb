@@ -50,6 +50,10 @@
           <template #channel_type="{ row }">
             <t-tag v-if="row.channel_type === 'dingtalk'" theme="primary">{{ $t('page.notify_channel.type_dingtalk') }}</t-tag>
             <t-tag v-else-if="row.channel_type === 'feishu'" theme="success">{{ $t('page.notify_channel.type_feishu') }}</t-tag>
+            <t-tag v-else-if="row.channel_type === 'email'" theme="warning">{{ $t('page.notify_channel.type_email') }}</t-tag>
+            <t-tag v-else-if="row.channel_type === 'serverchan'" theme="danger">{{ $t('page.notify_channel.type_serverchan') }}</t-tag>
+            <t-tag v-else-if="row.channel_type === 'wechatwork'" theme="primary">{{ $t('page.notify_channel.type_wechatwork') }}</t-tag>
+            <t-tag v-else-if="row.channel_type === 'webhook'" theme="success">{{ $t('page.notify_channel.type_webhook') }}</t-tag>
             <t-tag v-else theme="default">{{ row.channel_type }}</t-tag>
           </template>
           <template #message_type="{ row }">
@@ -85,6 +89,10 @@
           <t-form-item :label="$t('page.notify_log.label_channel_type')">
             <t-tag v-if="detailData.channel_type === 'dingtalk'" theme="primary">{{ $t('page.notify_channel.type_dingtalk') }}</t-tag>
             <t-tag v-else-if="detailData.channel_type === 'feishu'" theme="success">{{ $t('page.notify_channel.type_feishu') }}</t-tag>
+            <t-tag v-else-if="detailData.channel_type === 'email'" theme="warning">{{ $t('page.notify_channel.type_email') }}</t-tag>
+            <t-tag v-else-if="detailData.channel_type === 'serverchan'" theme="danger">{{ $t('page.notify_channel.type_serverchan') }}</t-tag>
+            <t-tag v-else-if="detailData.channel_type === 'wechatwork'" theme="primary">{{ $t('page.notify_channel.type_wechatwork') }}</t-tag>
+            <t-tag v-else-if="detailData.channel_type === 'webhook'" theme="success">{{ $t('page.notify_channel.type_webhook') }}</t-tag>
             <t-tag v-else theme="default">{{ detailData.channel_type }}</t-tag>
           </t-form-item>
           <t-form-item :label="$t('page.notify_log.label_message_type')">

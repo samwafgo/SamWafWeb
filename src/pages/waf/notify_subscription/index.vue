@@ -11,6 +11,38 @@
         </t-button>
       </div>
 
+      <t-alert
+        v-if="!dataLoading && unsubscribedEnabledChannels.length > 0"
+        theme="warning"
+        class="unsubscribed-alert"
+      >
+        <template #message>
+          <div class="unsubscribed-alert-body">
+            <span>{{ $t('page.notify_subscription.unsubscribed_warning', { channels: unsubscribedChannelNames }) }}</span>
+            <div class="unsubscribed-alert-actions">
+              <t-button
+                size="small"
+                theme="primary"
+                :loading="quickSubscribing"
+                :disabled="quickSubscribing || batchAdding"
+                @click="handleQuickSubscribe(commonAlertTypes)"
+              >
+                {{ $t('page.notify_subscription.button_quick_subscribe_common') }}
+              </t-button>
+              <t-button
+                size="small"
+                variant="outline"
+                :loading="quickSubscribing"
+                :disabled="quickSubscribing || batchAdding"
+                @click="handleQuickSubscribe(allMessageTypeKeys)"
+              >
+                {{ $t('page.notify_subscription.button_quick_subscribe_all') }}
+              </t-button>
+            </div>
+          </div>
+        </template>
+      </t-alert>
+
       <t-loading :loading="dataLoading" size="large">
         <t-table
           :data="tableData"
@@ -24,6 +56,7 @@
           <template #messageType="{ row }">
             <div class="message-type-cell">
               <div class="message-type-name">{{ row.messageTypeName }}</div>
+              <div v-if="row.messageTypeDesc" class="message-type-desc">{{ row.messageTypeDesc }}</div>
             </div>
           </template>
 
@@ -244,15 +277,31 @@ export default Vue.extend({
       globalDialogVisible: false,
       addingKeys: {} as Record<string, boolean>,
       batchAdding: false,
+      quickSubscribing: false,
+      commonAlertTypes: ['attack_info', 'rule_trigger', 'ip_ban', 'ssl_expire'],
     };
   },
   computed: {
+    allMessageTypeKeys() {
+      return this.messageTypes.map((m: any) => m.type);
+    },
+    unsubscribedEnabledChannels() {
+      return this.channelList.filter((ch: any) => {
+        if (ch.status !== 1) return false;
+        return !this.subscriptionList.some(
+          (sub: any) => sub.channel_id === ch.id && sub.status === 1
+        );
+      });
+    },
+    unsubscribedChannelNames() {
+      return this.unsubscribedEnabledChannels.map((ch: any) => ch.name).join('、');
+    },
     tableColumns() {
       const columns: any[] = [
         {
           colKey: 'messageType',
           title: this.$t('page.notify_subscription.label_message_type'),
-          width: 200,
+          width: 240,
           fixed: 'left',
         },
       ];
@@ -270,9 +319,12 @@ export default Vue.extend({
     },
     tableData() {
       return this.messageTypes.map((msgType: any) => {
+        const descKey = `page.notify_subscription.message_desc_${msgType.type}`;
+        const descVal = this.$t(descKey) as string;
         const row: any = {
           messageType: msgType.type,
           messageTypeName: msgType.name,
+          messageTypeDesc: descVal !== descKey ? descVal : '',
           channels: {},
         };
 
@@ -612,6 +664,53 @@ export default Vue.extend({
       this.emailDialogVisible = false;
       this.loadSubscriptionList();
     },
+    // 为尚未启用任何订阅的渠道一键添加或开启指定消息类型
+    async handleQuickSubscribe(messageTypeList: string[]) {
+      if (this.quickSubscribing || this.batchAdding) {
+        return;
+      }
+      const targetChannels = [...this.unsubscribedEnabledChannels];
+      if (targetChannels.length === 0) {
+        MessagePlugin.info(this.$t('page.notify_subscription.quick_subscribe_noop'));
+        return;
+      }
+      this.quickSubscribing = true;
+      try {
+        let successCount = 0;
+        let failCount = 0;
+        for (const ch of targetChannels) {
+          for (const msgType of messageTypeList) {
+            const existing = this.getSubscription(msgType, ch.id);
+            if (!existing) {
+              const ok = await this.addSubscription(msgType, ch.id, '', true);
+              if (ok) {
+                successCount++;
+              } else {
+                failCount++;
+              }
+            } else if (existing.status !== 1) {
+              try {
+                await this.toggleSubscriptionStatus(existing.id, 1);
+                successCount++;
+              } catch (e) {
+                failCount++;
+              }
+            }
+          }
+        }
+        if (successCount > 0 && failCount === 0) {
+          MessagePlugin.success(this.$t('page.notify_subscription.quick_subscribe_success', { count: successCount }));
+        } else if (successCount > 0 && failCount > 0) {
+          MessagePlugin.warning(this.$t('page.notify_subscription.quick_subscribe_partial', { success: successCount, fail: failCount }));
+        } else if (failCount > 0) {
+          MessagePlugin.error(this.$t('page.notify_subscription.add_failed'));
+        } else {
+          MessagePlugin.info(this.$t('page.notify_subscription.quick_subscribe_noop'));
+        }
+      } finally {
+        this.quickSubscribing = false;
+      }
+    },
     // 批量增加订阅
     async handleBatchAdd(channelType: string) {
       if (this.batchAdding) {
@@ -874,6 +973,25 @@ export default Vue.extend({
   }
 }
 
+.unsubscribed-alert {
+  margin-bottom: 16px;
+}
+
+.unsubscribed-alert-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.unsubscribed-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 // 消息类型单元格
 .message-type-cell {
   .message-type-name {
@@ -881,6 +999,12 @@ export default Vue.extend({
     font-weight: 500;
     color: #333;
     margin-bottom: 4px;
+  }
+
+  .message-type-desc {
+    font-size: 12px;
+    color: #8c8c8c;
+    line-height: 1.4;
   }
 
   .message-type-code {
