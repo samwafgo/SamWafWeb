@@ -154,6 +154,18 @@
                 >
                   <div class="header-item-row">
                     <div class="header-field">
+                      <label class="field-label">{{ $t('page.host.custom_response_headers.header_action') }}</label>
+                      <t-select
+                        v-model="header.action"
+                        @change="onHeaderActionChange(ruleIndex, headerIndex)"
+                        style="width: 110px;"
+                      >
+                        <t-option value="set" :label="$t('page.host.custom_response_headers.action_set')" />
+                        <t-option value="delete" :label="$t('page.host.custom_response_headers.action_delete')" />
+                      </t-select>
+                    </div>
+
+                    <div class="header-field">
                       <label class="field-label">{{ $t('page.host.custom_response_headers.header_name') }}</label>
                       <t-input
                         v-model="header.header_name"
@@ -163,7 +175,7 @@
                       />
                     </div>
 
-                    <div class="header-field header-value-field">
+                    <div v-if="header.action !== 'delete'" class="header-field header-value-field">
                       <label class="field-label">{{ $t('page.host.custom_response_headers.header_value') }}</label>
                       <t-input
                         v-model="header.header_value"
@@ -183,6 +195,12 @@
                           </t-dropdown>
                         </template>
                       </t-input>
+                    </div>
+                    <div v-else class="header-field header-value-field">
+                      <label class="field-label">{{ $t('page.host.custom_response_headers.header_value') }}</label>
+                      <div class="delete-header-hint">
+                        {{ $t('page.host.custom_response_headers.delete_header_hint') }}
+                      </div>
                     </div>
 
                     <t-button
@@ -295,6 +313,9 @@ export default {
         if (!rule.match_type) rule.match_type = 'global';
         if (!rule.merge_mode) rule.merge_mode = 'merge';
         if (!Array.isArray(rule.headers)) rule.headers = [];
+        rule.headers.forEach((h: any) => {
+          if (!h.action) h.action = 'set';
+        });
       });
       return config;
     },
@@ -360,7 +381,15 @@ export default {
       if (!rule.headers) {
         this.$set(rule, 'headers', []);
       }
-      rule.headers.push({ header_name: '', header_value: '' });
+      rule.headers.push({ header_name: '', header_value: '', action: 'set' });
+      this.updateParent();
+    },
+
+    onHeaderActionChange(ruleIndex: number, headerIndex: number) {
+      const header = this.localConfig.rules[ruleIndex].headers[headerIndex];
+      if (header && header.action === 'delete') {
+        header.header_value = '';
+      }
       this.updateParent();
     },
 
@@ -391,9 +420,9 @@ export default {
             match_value: '',
             merge_mode: 'merge',
             headers: [
-              { header_name: 'X-Frame-Options', header_value: 'SAMEORIGIN' },
-              { header_name: 'X-Content-Type-Options', header_value: 'nosniff' },
-              { header_name: 'X-XSS-Protection', header_value: '1; mode=block' },
+              { header_name: 'X-Frame-Options', header_value: 'SAMEORIGIN', action: 'set' },
+              { header_name: 'X-Content-Type-Options', header_value: 'nosniff', action: 'set' },
+              { header_name: 'X-XSS-Protection', header_value: '1; mode=block', action: 'set' },
             ],
           };
           break;
@@ -404,8 +433,8 @@ export default {
             match_value: '.mp4;.mp3;.flv;.mov;.webm;.ogg;.wav;.m4a',
             merge_mode: 'merge',
             headers: [
-              { header_name: 'Content-Disposition', header_value: 'inline' },
-              { header_name: 'Accept-Ranges', header_value: 'bytes' },
+              { header_name: 'Content-Disposition', header_value: 'inline', action: 'set' },
+              { header_name: 'Accept-Ranges', header_value: 'bytes', action: 'set' },
             ],
           };
           break;
@@ -416,8 +445,8 @@ export default {
             match_value: '/api/',
             merge_mode: 'merge',
             headers: [
-              { header_name: 'X-API-Version', header_value: 'v1' },
-              { header_name: 'Cache-Control', header_value: 'no-cache, no-store' },
+              { header_name: 'X-API-Version', header_value: 'v1', action: 'set' },
+              { header_name: 'Cache-Control', header_value: 'no-cache, no-store', action: 'set' },
             ],
           };
           break;
@@ -593,6 +622,20 @@ export default {
 
       .header-value-field {
         flex: 1;
+      }
+
+      .delete-header-hint {
+        height: 32px;
+        line-height: 32px;
+        padding: 0 10px;
+        font-size: 12px;
+        color: var(--td-warning-color);
+        background: var(--td-warning-color-1);
+        border: 1px dashed var(--td-warning-color-3);
+        border-radius: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .delete-btn {
