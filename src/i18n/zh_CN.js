@@ -1848,7 +1848,7 @@ export default {
       is_trans_back_domain_example_on: "开启：源站收到 Host: www.test.com（使用后端域名）。",
       is_trans_back_domain_forwarded_hint: "若需固定回源 Host，同时让应用获取原始访问域名，可保持开启，并在「自定义请求头」中设置 X-Forwarded-Host: ${host}；应用需配置为读取该头。",
       remote_ip: "后端IP(动态域名)",
-      remote_ip_content: "如SamWaf同网站在同一台服务器 填写127.0.0.1 如果是不同服务器请填写实际IP或者动态域名",
+      remote_ip_content: "如SamWaf同网站在同一台服务器 填写127.0.0.1 如果是不同服务器请填写实际IP（支持IPv4、纯IPv6如240e::1，请勿填http://、方括号或端口）或者动态域名",
       remote_port: "后端端口",
       remote_port_content: "情况1，在SamWaf和网站在同一台服务器，那么端口需要写成81等其他端口  情况2：如果不在同一台服务器，那么此处可以原来端口",
       remarks: "备注",

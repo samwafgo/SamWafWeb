@@ -2125,7 +2125,7 @@ export default {
       is_trans_back_domain_example_on: "On: the origin receives Host: www.test.com (the backend hostname).",
       is_trans_back_domain_forwarded_hint: "To use a fixed backend Host while passing the original visitor hostname to your app, keep this enabled and add X-Forwarded-Host: ${host} under Custom Request Headers. Configure the app to read that header.",
       remote_ip: "Backend IP(Dynamic Domain)",
-      remote_ip_content: "If SamWaf and the website are on the same server, fill in 127.0.0.1. If on different servers, please fill in the actual IP or Dynamic domain.",
+      remote_ip_content: "If SamWaf and the website are on the same server, fill in 127.0.0.1. If on different servers, please fill in the actual IP (IPv4 or bare IPv6 such as 240e::1, without http://, brackets, or port) or Dynamic domain.",
       remote_port: "Backend Port",
       remote_port_content: "Situation 1: If SamWaf and the website are on the same server, the port needs to be changed to 81 or other ports. Situation 2: If on different servers, this can be the original port.",
       remarks: "Remarks",
