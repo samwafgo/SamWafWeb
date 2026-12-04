@@ -173,8 +173,11 @@ export default {
   },
   watch: {
     valuecontent(newVal) {
-      console.log('valuecontent',newVal)
-       this.editor.setValue(newVal)
+      console.log('valuecontent', newVal)
+      const nextVal = newVal || ''
+      if (this.editor && nextVal !== this.editor.getValue()) {
+        this.editor.setValue(nextVal)
+      }
     },
   },
   data() {
@@ -233,9 +236,13 @@ export default {
           completeSingle: false, // 只有一项时不自动补全，交给用户确认
         },
       })
-      this.editor.setValue(this.value || this.code)
+      this.code = this.valuecontent || this.code || ''
+      this.editor.setValue(this.code)
       // 支持双向绑定
       let that =  this
+      if (this.code) {
+        that.$bus.$emit("codeedit", this.code)
+      }
       this.editor.on('change', (coder) => {
         this.code = coder.getValue()
         if (this.$emit) {

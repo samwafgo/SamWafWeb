@@ -835,6 +835,7 @@ export default {
 
             that.formData = JSON.parse(resdata.data.rule_content_json);
             that.formData.rule_status = resdata.data.rule_status
+            that.formCodemirrorContent = that.formData.rule_content || ''
             //老规则没有动作字段，补默认值（拦截），保证界面正常显示且行为不变
             if (!that.formData.rule_action) {
               that.$set(that.formData, 'rule_action', 'deny')
@@ -890,7 +891,7 @@ export default {
                 );
 
               } else {
-                that.$message.warning(resdata.msg);
+                that.$message.warning((resdata && resdata.msg) || '操作失败');
               }
             })
             .catch((e: Error) => {
@@ -928,7 +929,7 @@ export default {
                 );
 
               } else {
-                that.$message.warning(resdata.msg);
+                that.$message.warning((resdata && resdata.msg) || '操作失败');
               }
             })
             .catch((e: Error) => {
