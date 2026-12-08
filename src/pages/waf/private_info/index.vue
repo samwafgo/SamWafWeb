@@ -3,16 +3,23 @@
     <t-card class="list-card-container">
       <t-row justify="space-between">
         <div class="left-operation-container">
-          <t-button @click="handleAdd"> {{ $t('page.private_info.button_add_private_info') }} </t-button>
         </div>
         <div class="right-operation-container">
-            <t-form ref="form" :data="searchformData" :label-width="300" layout="inline" colon :style="{ marginBottom: '8px' }">
-                   <t-form-item>
-                  <t-button theme="primary" :style="{ marginLeft: '8px' }" @click="getList('all')">
-                            {{ $t('common.search') }}
-                          </t-button>
-                   </t-form-item>
-             </t-form>
+            <t-form ref="searchForm" :data="searchformData" layout="inline" colon :style="{ marginBottom: '8px' }">
+              <t-form-item :label="$t('page.private_info.private_group_belong_cloud')" name="private_group_belong_cloud">
+                <t-select v-model="searchformData.private_group_belong_cloud" clearable :style="{ width: '180px' }" @change="handleSearch">
+                  <t-option v-for="item in cloudOptions" :key="item.value" :value="item.value" :label="item.label" />
+                </t-select>
+              </t-form-item>
+              <t-form-item :label="$t('page.private_info.private_group_name')" name="private_group_name">
+                <t-input v-model="searchformData.private_group_name" clearable :style="{ width: '180px' }" @enter="handleSearch"></t-input>
+              </t-form-item>
+              <t-form-item>
+                <t-button theme="primary" :style="{ marginLeft: '8px' }" @click="handleSearch">
+                  {{ $t('common.search') }}
+                </t-button>
+              </t-form-item>
+            </t-form>
         </div>
       </t-row>
       <help-block :summary="$t('page.private_info.alert_message')" doc="guide/PrivateInfo" />
@@ -22,6 +29,9 @@
           @page-change="rehandlePageChange" @change="rehandleChange" @select-change="rehandleSelectChange"
           :headerAffixedTop="true" :headerAffixProps="{ offsetTop: offsetTop, container: getContainer }">
 
+          <template #private_group_belong_cloud="{ row }">
+            <span>{{ formatCloudName(row.private_group_belong_cloud) }}</span>
+          </template>
           <template #op="slotProps">
             <a class="t-button-link" @click="handleClickEdit(slotProps)">{{ $t('common.edit') }}</a>
             <a class="t-button-link" @click="handleClickDelete(slotProps)">{{ $t('common.delete') }}</a>
@@ -34,43 +44,33 @@
     </t-card>
 
 
-    <t-dialog :header="$t('common.new')" :visible.sync="addFormVisible" :width="680" :footer="false">
-      <div slot="body">
-        <t-form :data="formData" ref="form" :rules="rules" @submit="onSubmit" :labelWidth="100">
-            <t-form-item :label="$t('page.private_info.private_key')" name="private_key">
-                  <t-input :style="{ width: '480px' }" v-model="formData.private_key" ></t-input>
-            </t-form-item>
-
-              <t-form-item :label="$t('page.private_info.private_value')" name="private_value">
-                  <t-input :style="{ width: '480px' }" v-model="formData.private_value" ></t-input>
-            </t-form-item>
-
-              <t-form-item :label="$t('page.private_info.remarks')" name="remarks">
-                  <t-input :style="{ width: '480px' }" v-model="formData.remarks" ></t-input>
-            </t-form-item>
-
-          <t-form-item style="float: right">
-            <t-button variant="outline" @click="onClickCloseBtn">{{ $t('common.close') }}</t-button>
-            <t-button theme="primary" type="submit">{{ $t('common.confirm') }}</t-button>
-          </t-form-item>
-        </t-form>
-      </div>
-    </t-dialog>
-
     <t-dialog :header="$t('common.edit')" :visible.sync="editFormVisible" :width="680" :footer="false">
       <div slot="body">
-        <t-form :data="formEditData" ref="form" :rules="rules" @submit="onSubmitEdit" :labelWidth="100">
-                     <t-form-item :label="$t('page.private_info.private_key')" name="private_key">
-                           <t-input :style="{ width: '480px' }" v-model="formEditData.private_key" ></t-input>
-                      </t-form-item>
+        <t-form :data="formEditData" ref="form" :rules="rules" @submit="onSubmitEdit" :labelWidth="120">
+            <t-form-item :label="$t('page.private_info.private_group_belong_cloud')" name="private_group_belong_cloud">
+                <t-input :style="{ width: '100%' }" :value="formatCloudName(formEditData.private_group_belong_cloud)" disabled></t-input>
+            </t-form-item>
 
-                        <t-form-item :label="$t('page.private_info.private_value')" name="private_value">
-                           <t-input :style="{ width: '480px' }" v-model="formEditData.private_value" ></t-input>
-                      </t-form-item>
+            <t-form-item :label="$t('page.private_info.private_group_name')" name="private_group_name">
+                <t-input :style="{ width: '100%' }" v-model="formEditData.private_group_name" disabled></t-input>
+            </t-form-item>
 
-                        <t-form-item :label="$t('page.private_info.remarks')" name="remarks">
-                           <t-input :style="{ width: '480px' }" v-model="formEditData.remarks" ></t-input>
-                      </t-form-item>
+            <t-form-item :label="$t('page.private_info.private_key')" name="private_key">
+                <t-input :style="{ width: '100%' }" v-model="formEditData.private_key" disabled></t-input>
+            </t-form-item>
+
+            <t-form-item :label="$t('page.private_info.private_value')" name="private_value">
+              <div style="width: 100%;">
+                <t-input :style="{ width: '100%' }" v-model="formEditData.private_value" ></t-input>
+                <div v-if="getPrivateKeyTip(formEditData.private_key)" style="color: var(--td-text-color-secondary); font-size: 12px; line-height: 1.5; margin-top: 6px; word-break: break-word;">
+                  {{ getPrivateKeyTip(formEditData.private_key) }}
+                </div>
+              </div>
+            </t-form-item>
+
+            <t-form-item :label="$t('page.private_info.remarks')" name="remarks">
+                <t-input :style="{ width: '100%' }" v-model="formEditData.remarks" ></t-input>
+            </t-form-item>
 
           <t-form-item style="float: right">
             <t-button variant="outline" @click="onClickCloseEditBtn">{{ $t('common.close') }}</t-button>
@@ -103,6 +103,8 @@
   } from '@/apis/private_info.ts';
 
   const INITIAL_DATA = { 
+    private_group_belong_cloud:'',
+    private_group_name:'',
     private_key:'',
     private_value:'',
     remarks:'',
@@ -143,13 +145,23 @@
         selectedRowKeys: [],
         value: 'first',
         columns: [
+            { title: this.$t('page.private_info.private_group_belong_cloud'),
+                    width: 160,
+                    ellipsis: true,
+                    colKey: 'private_group_belong_cloud',
+             },
+            { title: this.$t('page.private_info.private_group_name'),
+                    width: 160,
+                    ellipsis: true,
+                    colKey: 'private_group_name',
+             },
             { title: this.$t('page.private_info.private_key'),
-                    width: 200,
+                    width: 240,
                     ellipsis: true,
                     colKey: 'private_key',
              },
             { title: this.$t('page.private_info.private_value'),
-                    width: 200,
+                    width: 160,
                     ellipsis: true,
                     colKey: 'private_value',
              },
@@ -167,7 +179,7 @@
             title: this.$t('common.op'),
           },
         ],
-        rowKey: 'code',
+        rowKey: 'id',
         tableLayout: 'auto',
         verticalAlign: 'top',
         hover: true,
@@ -180,8 +192,16 @@
         },
         //顶部搜索
         searchformData: {
-
+          private_group_belong_cloud: '',
+          private_group_name: '',
         },
+        cloudOptions: [
+          { label: this.$t('page.sslorder.sslorder_apply_dns_type.aliyun'), value: 'alidns' },
+          { label: this.$t('page.sslorder.sslorder_apply_dns_type.huaweicloud'), value: 'huaweicloud' },
+          { label: this.$t('page.sslorder.sslorder_apply_dns_type.tencentcloud'), value: 'tencentcloud' },
+          { label: this.$t('page.sslorder.sslorder_apply_dns_type.cloudflare'), value: 'cloudflare' },
+          { label: this.$t('page.sslorder.sslorder_apply_dns_type.baiducloud'), value: 'baiducloud' },
+        ],
         //索引区域
         deleteIdx: -1,
         guardStatusIdx :-1,
@@ -210,6 +230,23 @@
     },
 
     methods: {
+      getPrivateKeyTip(keyName) {
+        if (!keyName) {
+          return '';
+        }
+        const tipKey = `page.private_info.key_tips.${keyName}`;
+        return this.$te(tipKey) ? this.$t(tipKey) : '';
+      },
+      formatCloudName(cloud) {
+        const cloudMap = {
+          alidns: this.$t('page.sslorder.sslorder_apply_dns_type.aliyun'),
+          huaweicloud: this.$t('page.sslorder.sslorder_apply_dns_type.huaweicloud'),
+          tencentcloud: this.$t('page.sslorder.sslorder_apply_dns_type.tencentcloud'),
+          cloudflare: this.$t('page.sslorder.sslorder_apply_dns_type.cloudflare'),
+          baiducloud: this.$t('page.sslorder.sslorder_apply_dns_type.baiducloud'),
+        };
+        return cloudMap[cloud] || cloud || '-';
+      },
       loadHostList() {
         return new Promise((resolve, reject) => {
           allhost()
@@ -229,6 +266,10 @@
               reject(e); // 调用 reject 表示加载失败
             });
         });
+      },
+      handleSearch() {
+        this.pagination.current = 1;
+        this.getList('all');
       },
       getList(keyword) {
         let that = this

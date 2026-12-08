@@ -95,7 +95,7 @@
           </t-form-item>
           <t-form-item v-if="formData.apply_method === 'dns01'" :label="$t('page.sslorder.label_apply_dns')"
             name="apply_dns">
-            <t-select v-model="formData.apply_dns" clearable :style="{ width: '480px' }"  @change="handleDnsChange">
+            <t-select v-model="formData.apply_dns" clearable :style="{ width: '480px' }" @change="(val) => handleDnsChange(val, 'add')">
               <t-option v-for="item in sslorder_apply_dns_type" :value="item.value" :label="`${item.label}`">
               </t-option>
             </t-select>
@@ -119,7 +119,7 @@
                 </t-option>
               </t-select>
               <t-button theme="primary" variant="text" style="margin-left: 10px;"
-                @click="handleAddPrivateGroup(formData.apply_dns)">
+                @click="handleAddPrivateGroup(formData.apply_dns, 'add')">
                 {{ $t('page.sslorder.label_private_group_add') }}
               </t-button>
             </div>
@@ -138,6 +138,11 @@
                 <t-button theme="primary" variant="text" style="margin-left: 10px;"
                   @click="handlePrivateInfo(item.value, formData.apply_dns, formData.private_group_name, hasPrivateKey(item.value, formData.apply_dns, formData.private_group_name) ? 'edit' : 'add')">
                   {{ hasPrivateKey(item.value, formData.apply_dns, formData.private_group_name) ? $t('common.edit') : $t('common.add') }}
+                </t-button>
+                <t-button v-if="hasPrivateKey(item.value, formData.apply_dns, formData.private_group_name)"
+                  theme="danger" variant="text" style="margin-left: 4px;"
+                  @click="handleDeletePrivateInfo(item.value, formData.apply_dns, formData.private_group_name)">
+                  {{ $t('common.delete') }}
                 </t-button>
               </div>
             </t-form-item>
@@ -189,7 +194,7 @@
           </t-form-item>
           <t-form-item v-if="formEditData.apply_method === 'dns01'" :label="$t('page.sslorder.label_apply_dns')"
             name="apply_dns">
-            <t-select v-model="formEditData.apply_dns" clearable :style="{ width: '480px' }" @change="handleDnsChange">
+            <t-select v-model="formEditData.apply_dns" clearable :style="{ width: '480px' }" @change="(val) => handleDnsChange(val, 'edit')">
               <t-option v-for="item in sslorder_apply_dns_type" :value="item.value" :label="`${item.label}`">
               </t-option>
             </t-select>
@@ -213,7 +218,7 @@
                 </t-option>
               </t-select>
               <t-button theme="primary" variant="text" style="margin-left: 10px;"
-                @click="handleAddPrivateGroup(formEditData.apply_dns)">
+                @click="handleAddPrivateGroup(formEditData.apply_dns, 'edit')">
                 {{ $t('page.sslorder.label_private_group_add') }}
               </t-button>
             </div>
@@ -231,6 +236,11 @@
                 <t-button theme="primary" variant="text" style="margin-left: 10px;"
                   @click="handlePrivateInfo(item.value, formEditData.apply_dns, formEditData.private_group_name, hasPrivateKey(item.value, formEditData.apply_dns, formEditData.private_group_name) ? 'edit' : 'add')">
                   {{ hasPrivateKey(item.value, formEditData.apply_dns, formEditData.private_group_name) ? $t('common.edit') : $t('common.add') }}
+                </t-button>
+                <t-button v-if="hasPrivateKey(item.value, formEditData.apply_dns, formEditData.private_group_name)"
+                  theme="danger" variant="text" style="margin-left: 4px;"
+                  @click="handleDeletePrivateInfo(item.value, formEditData.apply_dns, formEditData.private_group_name)">
+                  {{ $t('common.delete') }}
                 </t-button>
               </div>
             </t-form-item>
@@ -259,24 +269,29 @@
       :visible.sync="privateFormVisible" :width="680" :footer="false">
       <div slot="body">
         <t-form :data="privateFormData" ref="privateForm" :rules="privateRules" @submit="onPrivateSubmit"
-          :labelWidth="200">
+          :labelWidth="120">
           <t-form-item :label="$t('page.private_info.private_group_name')" name="private_group_name">
-            <t-input v-model="privateFormData.private_group_name" :style="{ width: '480px' }"
-              :disabled="privateFormMode === 'edit'"></t-input>
+            <t-input v-model="privateFormData.private_group_name" :style="{ width: '100%' }"
+              disabled></t-input>
           </t-form-item>
           <t-form-item :label="$t('page.private_info.private_group_belong_cloud')" name="private_group_belong_cloud">
-            <t-input v-model="privateFormData.private_group_belong_cloud" :style="{ width: '480px' }"
-              :disabled="privateFormMode === 'edit'"></t-input>
+            <t-input v-model="privateFormData.private_group_belong_cloud" :style="{ width: '100%' }"
+              disabled></t-input>
           </t-form-item>
           <t-form-item :label="$t('page.private_info.private_key')" name="private_key">
-            <t-input v-model="privateFormData.private_key" :style="{ width: '480px' }"
-              :disabled="privateFormMode === 'edit'"></t-input>
+            <t-input v-model="privateFormData.private_key" :style="{ width: '100%' }"
+              disabled></t-input>
           </t-form-item>
           <t-form-item :label="$t('page.private_info.private_value')" name="private_value">
-            <t-input v-model="privateFormData.private_value" :style="{ width: '480px' }"></t-input>
+            <div style="width: 100%;">
+              <t-input v-model="privateFormData.private_value" :style="{ width: '100%' }"></t-input>
+              <div v-if="getPrivateKeyTip(privateFormData.private_key)" style="color: var(--td-text-color-secondary); font-size: 12px; line-height: 1.5; margin-top: 6px; word-break: break-word;">
+                {{ getPrivateKeyTip(privateFormData.private_key) }}
+              </div>
+            </div>
           </t-form-item>
           <t-form-item :label="$t('page.private_info.remarks')" name="remarks">
-            <t-input v-model="privateFormData.remarks" :style="{ width: '480px' }"></t-input>
+            <t-input v-model="privateFormData.remarks" :style="{ width: '100%' }"></t-input>
           </t-form-item>
           <t-form-item style="float: right">
             <t-button variant="outline" @click="privateFormVisible = false">{{ $t('common.close') }}</t-button>
@@ -494,6 +509,7 @@ export default Vue.extend({
       },
       //分组
       privateGroupFormVisible: false,
+      privateGroupTargetForm: 'add',
       privateGroupFormData: {
         private_group_name: '',
         private_group_belong_cloud: ''
@@ -1015,7 +1031,8 @@ export default Vue.extend({
       });
     },
     // 处理添加密钥分组
-    handleAddPrivateGroup(cloudType) {
+    handleAddPrivateGroup(cloudType, targetForm = 'add') {
+      this.privateGroupTargetForm = targetForm;
       this.privateGroupFormData = {
         private_group_name: '',
         private_group_belong_cloud: cloudType
@@ -1027,13 +1044,15 @@ export default Vue.extend({
     onPrivateGroupSubmit({ result, firstError }) {
       let that = this;
       if (!firstError) {
+        const createdGroupName = this.privateGroupFormData.private_group_name;
+        const cloudType = this.privateGroupFormData.private_group_belong_cloud;
         wafPrivateGroupAddApi({ ...this.privateGroupFormData })
           .then((res) => {
             if (res.code === 0) {
               that.$message.success(res.msg || that.$t('common.tips.save_success'));
               that.privateGroupFormVisible = false;
-              // 刷新分组列表
-              that.getPrivateGroupList(that.privateGroupFormData.private_group_belong_cloud);
+              // 刷新分组列表并选中刚新建的分组
+              that.getPrivateGroupList(cloudType, that.privateGroupTargetForm, createdGroupName);
             } else {
               that.$message.warning(res.msg || that.$t('common.tips.save_failed'));
             }
@@ -1048,38 +1067,42 @@ export default Vue.extend({
       }
     },
     // 处理DNS服务商变更 
-    handleDnsChange(value) {
+    handleDnsChange(value, targetForm = 'add') {
+      const target = targetForm === 'edit' ? this.formEditData : this.formData;
       if (value) {
         // 获取对应云服务商的密钥分组列表
-        this.getPrivateGroupList(value);
+        this.getPrivateGroupList(value, targetForm);
         // 同时刷新私钥列表
         this.getPrivateList("");
       } else {
         this.privateGroupList = [];
-        // 清空表单中的分组选择
-        if (this.formData.apply_dns === '') {
-          this.formData.private_group_name = '';
-        }
-        if (this.formEditData.apply_dns === '') {
-          this.formEditData.private_group_name = '';
-        }
+        target.private_group_name = '';
       }
     },
 
     // 获取密钥分组列表 
-    getPrivateGroupList(cloudType) {
+    getPrivateGroupList(cloudType, targetForm = 'add', preferredGroupName = '') {
       wafPrivateGroupListByBelongCloudApi({
         private_group_belong_cloud: cloudType,
         pageSize: 100,
         pageIndex: 1
       }).then(res => {
+        const target = targetForm === 'edit' ? this.formEditData : this.formData;
+        if (target.apply_dns !== cloudType) {
+          return;
+        }
         if (res.code === 0) {
           this.privateGroupList = res.data.list || [];
           console.log("getPrivateGroupList", this.privateGroupList);
-          if (this.privateGroupList.length > 0) {
-            // 如果分组列表不为空，默认选择第一个分组
-            this.formData.private_group_name = this.privateGroupList[0].private_group_name;
-            this.formEditData.private_group_name = this.privateGroupList[0].private_group_name;
+          const groupNames = this.privateGroupList.map(item => item.private_group_name);
+          if (preferredGroupName && groupNames.includes(preferredGroupName)) {
+            target.private_group_name = preferredGroupName;
+          } else if (target.private_group_name && groupNames.includes(target.private_group_name)) {
+            // 保留当前已选分组（如续期订单的原自定义分组）
+          } else if (this.privateGroupList.length > 0) {
+            target.private_group_name = this.privateGroupList[0].private_group_name;
+          } else {
+            target.private_group_name = '';
           }
         } else {
           this.$message.warning(res.msg || this.$t('common.tips.get_failed'));
@@ -1126,6 +1149,13 @@ export default Vue.extend({
         });
       }
     },
+    getPrivateKeyTip(keyName) {
+      if (!keyName) {
+        return '';
+      }
+      const tipKey = `page.private_info.key_tips.${keyName}`;
+      return this.$te(tipKey) ? this.$t(tipKey) : '';
+    },
     // 处理私钥信息
     handlePrivateInfo(keyName, cloudType, groupName,action) {
       console.log(`处理云 ${cloudType}  分组 ${groupName} 私钥信息: ${keyName}, 操作类型: ${action}`);
@@ -1156,6 +1186,48 @@ export default Vue.extend({
       }
     },
 
+    // 删除已配置的私钥信息（带二次确认弹窗）
+    handleDeletePrivateInfo(keyName, cloudType, groupName) {
+      const privateInfo = this.private_data.find(item =>
+        item.private_key === keyName &&
+        item.private_group_belong_cloud === cloudType &&
+        item.private_group_name === groupName
+      );
+      if (!privateInfo) {
+        this.$message.warning(this.$t('common.data_not_found'));
+        return;
+      }
+      const confirmDialog = this.$dialog.confirm({
+        header: this.$t('common.confirm_delete'),
+        body: `${this.$t('common.data_delete_warning')} (${groupName} / ${keyName})`,
+        confirmBtn: {
+          theme: 'danger',
+          content: this.$t('common.confirm')
+        },
+        cancelBtn: {
+          theme: 'default',
+          content: this.$t('common.cancel')
+        },
+        onConfirm: () => {
+          wafPrivateInfoDelApi({ id: privateInfo.id })
+            .then((res) => {
+              if (res.code === 0) {
+                this.$message.success(res.msg || this.$t('common.tips.delete_success'));
+                this.getPrivateList("");
+              } else {
+                this.$message.warning(res.msg || this.$t('common.tips.delete_failed'));
+              }
+            })
+            .catch((e) => {
+              console.error('删除私钥失败:', e);
+              this.$message.error(this.$t('common.tips.delete_failed'));
+            })
+            .finally(() => {
+              confirmDialog.hide();
+            });
+        }
+      });
+    },
     // 提交私钥信息表单
     onPrivateSubmit({ result, firstError }) {
       let that = this;
@@ -1423,7 +1495,7 @@ export default Vue.extend({
         skip_dns_verify: row.skip_dns_verify ?? 0
       };
       if (row.apply_method === 'dns01' && row.apply_dns) {
-        this.getPrivateGroupList(row.apply_dns);
+        this.getPrivateGroupList(row.apply_dns, 'edit', row.private_group_name);
       }
       // 文件验证方式：检测该主机是否具备80端口
       this.editHost80Ok = true;
