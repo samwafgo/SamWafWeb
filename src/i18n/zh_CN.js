@@ -2010,6 +2010,8 @@ export default {
       healthy_status_abnormal: "异常",
       healthy_status_unknown: "暂无数据",
       healthy_status_off: "检测已关闭",
+      lb_no_backends: "未配置节点",
+      lb_weight_short: "权重",
       healthy_status_detail: {
         ip: "后端IP",
         port: "后端端口",

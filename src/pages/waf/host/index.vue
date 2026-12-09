@@ -155,13 +155,16 @@
           </template>
           <template #backend="{ row }">
             <div class="backend-cell">
-              <!-- 第一行：后端地址（过长自动换行；IPv6 用 [] 包起来避免和端口混淆） -->
+              <!-- 第一行：后端地址（开启 LB 时展示真实负载均衡节点，避免残留的旧 remote_ip 误导；IPv6 用 [] 包裹） -->
               <div class="be-line1">
-                <span class="mono be-addr">{{ formatBackendAddr(row) }}</span>
-                <t-tag v-if="row.is_enable_load_balance === '1' || row.is_enable_load_balance === 1" theme="primary" variant="light" size="small">LB</t-tag>
+                <t-tooltip v-if="backendNodesTip(row)" :content="backendNodesTip(row)" placement="top" :overlay-style="{ whiteSpace: 'pre-line' }">
+                  <span class="mono be-addr" :class="{ 'is-empty': isLoadBalanceEmpty(row) }">{{ formatBackendDisplay(row) }}</span>
+                </t-tooltip>
+                <span v-else class="mono be-addr" :class="{ 'is-empty': isLoadBalanceEmpty(row) }">{{ formatBackendDisplay(row) }}</span>
+                <t-tag v-if="isLoadBalanceOn(row)" theme="primary" variant="light" size="small">{{ loadBalanceTagText(row) }}</t-tag>
               </div>
               <!-- 第二行：健康状态（图标 + 文案 + 最近检测时间），从「运行状态」列挪来 -->
-              <t-tooltip v-if="row.global_host !== 1" :content="healthTip(row)" placement="top">
+              <t-tooltip v-if="row.global_host !== 1" :content="healthTip(row)" placement="top" :overlay-style="{ whiteSpace: 'pre-line' }">
                 <div class="be-health" :class="`is-${healthState(row)}`">
                   <check-circle-filled-icon v-if="healthState(row) === 'ok'" class="bh-ico" />
                   <error-circle-filled-icon v-else-if="healthState(row) === 'bad'" class="bh-ico" />
@@ -1336,13 +1339,71 @@ export default Vue.extend({
       if (!Array.isArray(hs) || hs.length === 0) return 'unknown';
       return hs.some((h) => h && h.IsHealthy === false) ? 'bad' : 'ok';
     },
+    /** IP:Port 格式化（IPv6 用 [] 包裹避免与端口混淆） */
+    formatIpPort(rawIp, port) {
+      const raw = String(rawIp || '').trim();
+      if (!raw) return '';
+      const ip = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
+      const host = ip.indexOf(':') >= 0 && ip.indexOf('://') < 0 ? `[${ip}]` : ip;
+      return port ? `${host}:${port}` : host;
+    },
+    isLoadBalanceOn(row) {
+      return Boolean(row && (row.is_enable_load_balance === '1' || row.is_enable_load_balance === 1));
+    },
+    /** 获取 LB 节点列表：优先使用后端返回的 load_balances，老后端缺该字段时回退 healthy_status */
+    getLoadBalanceNodes(row) {
+      if (!this.isLoadBalanceOn(row)) return null;
+      if (Array.isArray(row.load_balances)) {
+        return row.load_balances
+          .map((lb) => ({
+            addr: this.formatIpPort(lb && lb.remote_ip, lb && lb.remote_port),
+            weight: lb && lb.weight,
+            remarks: lb && lb.remarks,
+          }))
+          .filter((item) => item.addr);
+      }
+      const hs = Array.isArray(row.healthy_status) ? row.healthy_status : [];
+      if (hs.length > 0) {
+        return hs
+          .map((h) => ({ addr: this.formatIpPort(h && h.BackIP, h && h.BackPort) }))
+          .filter((item) => item.addr);
+      }
+      return null;
+    },
+    isLoadBalanceEmpty(row) {
+      const nodes = this.getLoadBalanceNodes(row);
+      return Array.isArray(nodes) && nodes.length === 0;
+    },
+    loadBalanceTagText(row) {
+      const nodes = this.getLoadBalanceNodes(row);
+      if (Array.isArray(nodes) && nodes.length > 1) {
+        return `LB · ${nodes.length}`;
+      }
+      return 'LB';
+    },
+    /** 列表「后端」列展示文案：LB 模式优先展示真实节点，不展示复制残留的 remote_ip/remote_port */
+    formatBackendDisplay(row) {
+      if (!row) return '';
+      const nodes = this.getLoadBalanceNodes(row);
+      if (Array.isArray(nodes)) {
+        if (nodes.length === 0) return this.$t('page.host.lb_no_backends');
+        return nodes[0].addr;
+      }
+      return this.formatBackendAddr(row);
+    },
+    /** LB 多节点悬浮提示：逐行列出全部节点及权重 */
+    backendNodesTip(row) {
+      const nodes = this.getLoadBalanceNodes(row);
+      if (!Array.isArray(nodes) || nodes.length <= 1) return '';
+      const weightLabel = this.$t('page.host.lb_weight_short');
+      return nodes
+        .map((n) => (n.weight ? `${n.addr} (${weightLabel} ${n.weight})` : n.addr))
+        .join('\n');
+    },
     /** 后端地址：IPv6 用 [] 包起来，否则会看成「地址:端口」连在一起 */
     formatBackendAddr(row) {
       if (!row) return '';
-      const raw = (row.remote_ip || '').trim();
-      const ip = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
-      const host = ip.indexOf(':') >= 0 && ip.indexOf('://') < 0 ? `[${ip}]` : ip;
-      return row.remote_port ? `${host}:${row.remote_port}` : host;
+      return this.formatIpPort(row.remote_ip, row.remote_port);
     },
     /**
      * 按内容自适应列宽：离屏克隆一份表格、放开 fixed 布局量出每列自然宽度，
@@ -1416,12 +1477,58 @@ export default Vue.extend({
       const p = (n) => String(n).padStart(2, '0');
       return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
     },
-    /** 健康状态 tooltip：状态 + 完整检测时间 + 失败次数与原因（信息量比只有一个图标大）；检测关闭只显示文案 */
+    /** 解析站点的连续失败阈值（默认 3，用于 Tooltip 提示未达阈值的累计失败进度） */
+    healthFailThreshold(row) {
+      const raw = row && row.healthy_json;
+      if (raw && typeof raw === 'string') {
+        try {
+          const n = Number(JSON.parse(raw).fail_count);
+          if (Number.isFinite(n) && n > 0) return n;
+        } catch (e) { /* 沿用默认阈值 */ }
+      }
+      return 3;
+    },
+    /** 健康状态 tooltip：单节点显示状态+时间+失败原因，多节点逐行列出各节点状态与地址；未达异常阈值但已有失败计数时也透出进度与原因 */
     healthTip(row) {
       const st = this.healthState(row);
       if (st === 'off') return this.healthText(row);
       const hs = Array.isArray(row && row.healthy_status) ? row.healthy_status : [];
-      const entry = hs.find((h) => h && h.IsHealthy === false) || hs[0] || {};
+      const failThreshold = this.healthFailThreshold(row);
+      const appendFailureDetail = (parts, entry) => {
+        const isBad = entry && entry.IsHealthy === false;
+        const failCnt = Number(entry && entry.FailCount) || 0;
+        if (!isBad && failCnt <= 0) return;
+        if (failCnt > 0) {
+          const cntText = isBad ? String(failCnt) : `${failCnt}/${failThreshold}`;
+          parts.push(`${this.$t('page.host.healthy_status_detail.failure_cnt')} ${cntText}`);
+        }
+        if (entry && entry.LastErrorReason) parts.push(entry.LastErrorReason);
+      };
+      if (hs.length > 1) {
+        return hs
+          .map((entry) => {
+            if (!entry) return '';
+            const addr = this.formatIpPort(entry.BackIP, entry.BackPort);
+            const nodeText = entry.IsHealthy === false
+              ? this.$t('page.host.healthy_status_abnormal')
+              : this.$t('page.host.healthy_status_normal');
+            const parts = [addr ? `${addr} · ${nodeText}` : nodeText];
+            if (entry.LastCheckTime) {
+              const d = new Date(Number(entry.LastCheckTime) || entry.LastCheckTime);
+              if (!Number.isNaN(d.getTime())) {
+                parts.push(`${this.$t('page.host.healthy_status_detail.check_time')} ${d.toLocaleString()}`);
+              }
+            }
+            appendFailureDetail(parts, entry);
+            return parts.join(' · ');
+          })
+          .filter(Boolean)
+          .join('\n');
+      }
+      const entry = hs.find((h) => h && h.IsHealthy === false)
+        || hs.find((h) => h && Number(h.FailCount) > 0)
+        || hs[0]
+        || {};
       const parts = [this.healthText(row)];
       if (entry.LastCheckTime) {
         const d = new Date(Number(entry.LastCheckTime) || entry.LastCheckTime);
@@ -1429,10 +1536,7 @@ export default Vue.extend({
           parts.push(`${this.$t('page.host.healthy_status_detail.check_time')} ${d.toLocaleString()}`);
         }
       }
-      if (st === 'bad') {
-        if (entry.FailCount) parts.push(`${this.$t('page.host.healthy_status_detail.failure_cnt')} ${entry.FailCount}`);
-        if (entry.LastErrorReason) parts.push(entry.LastErrorReason);
-      }
+      appendFailureDetail(parts, entry);
       return parts.join(' · ');
     },
 
@@ -1510,10 +1614,14 @@ export default Vue.extend({
     },
     /** 展开行：承载备注 / 创建时间 / 多域名等次要信息，主行不再堆叠 */
     expandedRow(h, { row }) {
+      const lbNodes = this.getLoadBalanceNodes(row);
+      const backendVal = Array.isArray(lbNodes)
+        ? (lbNodes.length > 0 ? lbNodes.map((n) => n.addr).join(' / ') : this.$t('page.host.lb_no_backends'))
+        : (this.formatBackendAddr(row) || '—');
       const items = [
         { k: this.$t('common.remarks'), v: row.remarks || '—' },
         { k: this.$t('common.create_time'), v: row.create_time || '—' },
-        { k: this.$t('page.host.remote_ip'), v: this.formatBackendAddr(row) || '—' },
+        { k: this.$t('page.host.remote_ip'), v: backendVal },
       ];
       // 「来源严格端口」是安全相关的工作模式，旧列表页每行会标出来；
       // 改版后主行不放次要标记，就在这里补上（只在开启时显示，与旧版一致）
@@ -2655,6 +2763,11 @@ export default Vue.extend({
 
 .be-addr {
   min-width: 0;
+}
+
+.be-addr.is-empty {
+  color: var(--td-text-color-placeholder);
+  font-style: italic;
 }
 
 /* 健康行（第二行）：图标 + 文案 + 最近检测时间 */

@@ -1883,6 +1883,8 @@ export default {
       healthy_status_abnormal: "Abnormal",
       healthy_status_unknown: "No data yet",
       healthy_status_off: "Check off",
+      lb_no_backends: "No backends",
+      lb_weight_short: "Weight",
       healthy_status_detail: {
         ip: "Backend IP",
         port: "Backend Port",
