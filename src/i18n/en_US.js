@@ -262,6 +262,9 @@ export default {
       container_howto_label: 'Please upgrade by updating the image instead:',
       container_howto_tips: 'Mounted conf / data / logs / ssl data is not affected. If you really did mount the binary into a volume, you can set allow_container_selfupdate to 1 in System Config to allow it.',
       container_doc_link: 'Upgrade documentation',
+      upgrade_success_title: 'Upgrade Complete',
+      upgrade_success_version: 'Upgrade succeeded. Current version: {version}',
+      confirm_and_reload: 'Confirm & Reload',
       progress: {
         title_running: 'Upgrading',
         title_restarting: 'Restarting',

@@ -262,6 +262,9 @@ export default {
       container_howto_label: '请改用更新镜像的方式升级：',
       container_howto_tips: '挂载的 conf / data / logs / ssl 数据不受影响。若确实把程序文件挂到了卷里，可在「系统配置」中把 allow_container_selfupdate 置为 1 自行放行。',
       container_doc_link: '查看升级文档',
+      upgrade_success_title: '升级完成',
+      upgrade_success_version: '升级成功，当前版本：{version}',
+      confirm_and_reload: '确认并刷新',
       progress: {
         title_running: '正在升级',
         title_restarting: '正在重启',

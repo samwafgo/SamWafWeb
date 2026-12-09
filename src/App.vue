@@ -14,6 +14,21 @@
       <t-alert theme="warning" :message="emergencyError" style="margin:12px 0" />
       <p>[适用于升级异常场景]是否进入紧急恢复模式？该模式可在不依赖前端的情况下执行版本回退。</p>
     </t-dialog>
+
+    <!-- 升级完成重启后提示（按当前语言渲染富文本更新说明） -->
+    <t-dialog
+      width="620px"
+      :visible.sync="showUpgradeResultDialog"
+      :header="$t('topNav.update.upgrade_success_title')"
+      :confirm-btn="$t('topNav.update.confirm_and_reload')"
+      :cancel-btn="null"
+      @confirm="confirmUpgradeReload"
+    >
+      <div v-if="upgradeResultVersion" class="upgrade-result-version">
+        {{ $t('topNav.update.upgrade_success_version', { version: upgradeResultVersion }) }}
+      </div>
+      <div v-if="upgradeResultHtml" class="release-notes-md" v-html="upgradeResultHtml"></div>
+    </t-dialog>
   </div>
 </template>
 
@@ -24,6 +39,7 @@ import websocket from "@/utils/websocket.js";
 import { DialogPlugin } from 'tdesign-vue';
 import  {ensureSecSession, currentKeyId, decryptIncoming} from './utils/seccrypto'
 import { clearLocalStorageExceptPreserved, saveCurrentUrl } from '@/constants';
+import { parseUpgradeResultMessage, renderReleaseNotesHtml } from '@/utils/releaseNotes';
 const env = import.meta.env.MODE || 'development';
 
 // WebSocket 断线重连的指数退避参数。
@@ -44,6 +60,10 @@ export default Vue.extend({
     mode() {
       return this.$store.getters['setting/mode'];
     },
+    upgradeResultHtml() {
+      const lang = (this.$i18n && this.$i18n.locale) || localStorage.getItem('lang') || 'zh_CN';
+      return renderReleaseNotesHtml(this.upgradeResultRawNotes, lang);
+    },
   },
   data() {
     return {
@@ -55,6 +75,9 @@ export default Vue.extend({
       wsOpenedAt: 0,
       wsGeneration: 0,
       mydialog: null,
+      showUpgradeResultDialog: false,
+      upgradeResultVersion: '',
+      upgradeResultRawNotes: '',
       showEmergencyDialog: false,
       emergencyDialogShown: false,
       emergencyError: '',
@@ -253,18 +276,11 @@ export default Vue.extend({
               this.mydialog.hide()
               this.mydialog =null
             }
-            this.mydialog = this.$dialog({
-                    header: wsData.msg_data.message_type,
-                    body: wsData.msg_data.message_data,
-                    className: 't-dialog-new-class1 t-dialog-new-class2',
-                    style: 'color: rgba(0, 0, 0, 0.6)',
-                    confirmBtn:'确认并刷新',
-                    onConfirm: ({ e }) => {
-                      window.location.reload()
-                      this.mydialog.hide();
-                    },
-                  });
-              return
+            const parsed = parseUpgradeResultMessage(wsData.msg_data);
+            this.upgradeResultVersion = parsed.version;
+            this.upgradeResultRawNotes = parsed.releaseNotes;
+            this.showUpgradeResultDialog = true;
+            return
           }else if(wsData.msg_cmd_type==="LOG_EXPORT_READY"){
             const attach = wsData.msg_data && wsData.msg_data.message_attach;
             const taskId = attach && typeof attach.task_id === 'string' ? attach.task_id : '';
@@ -304,6 +320,10 @@ export default Vue.extend({
           console.log("鉴权失败");
         }
       },
+      confirmUpgradeReload() {
+        this.showUpgradeResultDialog = false;
+        window.location.reload();
+      },
       wsOnClose(gen) {
         console.log('关闭')
         // 意外关闭之后重新连接（间隔按指数退避，见 scheduleReconnect）
@@ -334,5 +354,57 @@ ws.onclose = function(evt) {
 <style>
 .tdesign-starter-side-nav-logo-tdesign-logo{
   padding: 0 0px;
+}
+.upgrade-result-version {
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: var(--td-text-color-primary);
+}
+.release-notes-md {
+  margin-top: 8px;
+  max-height: min(360px, 45vh);
+  overflow-y: auto;
+  padding: 10px 14px;
+  background: var(--td-bg-color-secondarycontainer);
+  border: 1px solid var(--td-component-border);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--td-text-color-primary);
+  word-break: break-word;
+}
+.release-notes-md h3,
+.release-notes-md h4 {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.release-notes-md h3:first-child,
+.release-notes-md h4:first-child {
+  margin-top: 0;
+}
+.release-notes-md p {
+  margin: 6px 0;
+}
+.release-notes-md ul,
+.release-notes-md ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+.release-notes-md li {
+  margin: 3px 0;
+}
+.release-notes-md blockquote {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--td-brand-color);
+  background: var(--td-bg-color-container);
+  color: var(--td-text-color-secondary);
+}
+.release-notes-md code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--td-bg-color-component);
+  font-size: 12px;
 }
 </style>

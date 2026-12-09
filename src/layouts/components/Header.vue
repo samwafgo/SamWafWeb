@@ -6,7 +6,7 @@
       <template #confirmBtn>
         <!-- 容器环境：应用内升级会在容器重建后回退，这里不给"确认更新"，只给文档入口 -->
         <t-link v-if="!self_update_allowed" theme="primary" underline
-                href="https://doc.samwaf.com/quickstart/Update.html" target="_blank" rel="noopener noreferrer">
+                :href="updateDocUrl" target="_blank" rel="noopener noreferrer">
           {{$t('topNav.update.container_doc_link')}}
         </t-link>
         <t-button v-else :theme="update_new_ver && update_new_ver.toLowerCase().includes('beta') ? 'danger' : 'warning'" @click="handleConfirmUpdate">
@@ -37,11 +37,11 @@ docker compose up -d</pre>
 
         <div>
           <strong>{{ $t('topNav.update.desc_label') }}</strong>
-          <div v-html="compiledMarkdown"></div>
+          <div class="release-notes-md" v-html="compiledMarkdown"></div>
         </div>
-        <div>
+        <div style="margin-top: 8px;">
           <t-link theme="primary"
-          underline href="https://doc.samwaf.com/quickstart/Update.html"
+          underline :href="updateDocUrl"
            target="_blank" rel="noopener noreferrer">{{ $t('topNav.update.more_label') }}</t-link>
 
         </div>
@@ -236,7 +236,7 @@ docker compose up -d</pre>
   import {
     CheckVersionApi, DoUpdateApi, GetRollbackListApi, DoRollbackApi
   } from '@/apis/sysinfo';
-  import { marked } from 'marked'; // 导入 marked
+  import { renderReleaseNotesHtml, getUpdateDocUrl } from '@/utils/releaseNotes';
 
   import Notice from './Notice.vue';
   import Search from './Search.vue';
@@ -373,7 +373,12 @@ docker compose up -d</pre>
         }, ];
       },
       compiledMarkdown() {
-        return marked(this.update_desc || '');
+        const lang = this.langValue || (this.$i18n && this.$i18n.locale) || localStorage.getItem('lang') || 'zh_CN';
+        return renderReleaseNotesHtml(this.update_desc, lang);
+      },
+      updateDocUrl() {
+        const lang = this.langValue || (this.$i18n && this.$i18n.locale) || localStorage.getItem('lang') || 'zh_CN';
+        return getUpdateDocUrl(lang);
       },
     },
     mounted() {
