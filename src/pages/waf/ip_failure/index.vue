@@ -61,7 +61,7 @@
       :header="$t('page.attack_log.attack_ip_visit_detail_list_header')"
       :visible.sync="visitDetailVisible"
       width="100%"
-      :confirmOnEnter="true"
+      :confirmOnEnter="false"
       :onConfirm="resetChildState"
       :onClose="resetChildState"
     >
@@ -218,11 +218,12 @@ export default Vue.extend({
     },
     handleClickDetail(e) {
       const { ip } = e.row;
-      this.visitDetailVisible = true;
       this.trans_to_parent_ip = ip;
+      this.visitDetailVisible = true;
     },
     resetChildState() {
       this.visitDetailVisible = false;
+      this.trans_to_parent_ip = '';
       const childLog = this.$refs.childLog as any;
       if (childLog && childLog.resetState) {
         childLog.resetState();

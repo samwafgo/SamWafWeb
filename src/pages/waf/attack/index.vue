@@ -150,7 +150,7 @@
     <t-card class="list-card-container">
       <t-row justify="space-between">
         <t-form ref="form" :data="searchformData" :label-width="150" colon layout="inline"
-          :style="{ marginBottom: '8px' }">
+          :style="{ marginBottom: '8px' }" @reset="onFormReset">
           <t-form-item :label="$t('page.visit_log.website')" name="website">
             <t-select v-model="searchformData.host_code" clearable filterable :style="{ width: '150px' }">
               <t-option v-for="(item, index) in host_dic" :value="index" :label="item" :key="index">
@@ -659,6 +659,7 @@ export default Vue.extend({
       shardManageVisible: false,
       shardRows: [],
       quickRange: "30",
+      listRequestSeq: 0,
       dateControl: {
         presets: {
           [this.$t('page.visit_log.date_range_last_300_days')]: [ConvertDateToString(new Date(+new Date() - 86400000 * 299)) + " 00:00:00", ConvertDateToString(new Date()) + " 23:59:59"],
@@ -1136,45 +1137,54 @@ export default Vue.extend({
     // 加载日志配置
     this.loadLogConfig();
 
-    // 作为弹窗子组件内嵌时（风险日志 / IP失败页），$route 是宿主页面的路由，不参与列配置同步与 query 预设
-    const isOwnRoute = this.$route.name === 'WafvisitLog';
+    // 作为弹窗子组件内嵌时（风险日志 / IP失败页），$route 是宿主页面的路由，不参与列配置同步、query 预设与 vuex 缓存恢复
+    const isEmbedded = this.attack_ip !== '' || this.$route.name !== 'WafvisitLog';
+    const isOwnRoute = !isEmbedded;
     if (isOwnRoute) {
       // 服务端为准，异步覆盖本地缓存结果
       this.loadColumnConfigFromServer();
     }
 
-    const routeFilter = isOwnRoute ? this.collectRouteFilterQuery() : {};
-    if (Object.keys(routeFilter).length > 0) {
-      // 【issue #893 问题2】外部页面（首页卡片 / IP排行）带着筛选条件跳进来时必须以 query 为准：
-      // 跳过 vuex 里上次离开时的搜索条件恢复，否则 searchformData 会被整体覆盖，
-      // 预设筛选丢失（表现为"刷新一次才生效"）
-      this.applyRouteFilterQuery(routeFilter);
-      // 换了筛选条件，停在第 N 页没有意义；只沿用用户的每页条数偏好
-      this.pagination.current = 1;
-      const cached = this.$store.state.attacklog.msgData;
-      if (cached && cached.pagesize) {
-        this.pagination.pageSize = cached.pagesize;
+    if (this.attack_ip !== '') {
+      // 懒挂载弹窗（v-if）首次打开时 attack_ip 已有值，watch 不会触发；此处直接按目标 IP 初始化条件
+      this.applyAttackIpSearchState();
+    } else if (isOwnRoute) {
+      const routeFilter = this.collectRouteFilterQuery();
+      if (Object.keys(routeFilter).length > 0) {
+        // 【issue #893 问题2】外部页面（首页卡片 / IP排行）带着筛选条件跳进来时必须以 query 为准：
+        // 跳过 vuex 里上次离开时的搜索条件恢复，否则 searchformData 会被整体覆盖，
+        // 预设筛选丢失（表现为"刷新一次才生效"）
+        this.applyRouteFilterQuery(routeFilter);
+        // 换了筛选条件，停在第 N 页没有意义；只沿用用户的每页条数偏好
+        this.pagination.current = 1;
+        const cached = this.$store.state.attacklog.msgData;
+        if (cached && cached.pagesize) {
+          this.pagination.pageSize = cached.pagesize;
+        }
+        // 日期区间保持 created() 里设置的"今天"，与首页卡片的"今日"口径一致
+      } else if (this.$store.state.attacklog.msgData) {
+        // 判断 vuex 中是否有保存的搜索参数
+        const attack = this.$store.state.attacklog;
+        this.pagination.current = attack.msgData.currentpage;
+        this.pagination.pageSize = attack.msgData.pagesize;
+        // 浅拷贝 + 当前默认对象打底：直接引用 store 里的对象会让后续表单编辑绕过 mutation 改 state，
+        // 也会让弹窗内嵌实例把 src_ip 写脏主列表页缓存；历史缓存可能缺字段，打底避免 v-model 绑到 undefined
+        this.searchformData = { ...this.searchformData, ...attack.msgData.searchData };
+        console.log('daysrc', attack.msgData.searchData)
+        let newrange = Array()
+        newrange[0] = ConvertUnixToDate(parseInt(attack.msgData.searchData.unix_add_time_begin))
+        newrange[1] = ConvertUnixToDate(parseInt(attack.msgData.searchData.unix_add_time_end))
+        //console.log(this.dateControl.range1)
+        this.$set(this.dateControl, "range1", newrange)
       }
-      // 日期区间保持 created() 里设置的"今天"，与首页卡片的"今日"口径一致
-    } else if (this.$store.state.attacklog.msgData) {
-      // 判断 vuex 中是否有保存的搜索参数
-      const attack = this.$store.state.attacklog;
-      this.pagination.current = attack.msgData.currentpage;
-      this.pagination.pageSize = attack.msgData.pagesize;
-      // 浅拷贝 + 当前默认对象打底：直接引用 store 里的对象会让后续表单编辑绕过 mutation 改 state，
-      // 也会让弹窗内嵌实例把 src_ip 写脏主列表页缓存；历史缓存可能缺字段，打底避免 v-model 绑到 undefined
-      this.searchformData = { ...this.searchformData, ...attack.msgData.searchData };
-      console.log('daysrc', attack.msgData.searchData)
-      let newrange = Array()
-      newrange[0] = ConvertUnixToDate(parseInt(attack.msgData.searchData.unix_add_time_begin))
-      newrange[1] = ConvertUnixToDate(parseInt(attack.msgData.searchData.unix_add_time_end))
-      //console.log(this.dateControl.range1)
-      this.$set(this.dateControl, "range1", newrange)
     }
 
     this.loadShareDbList()
     this.loadHostList().then(() => {
-      this.getList("");
+      // 独立路由页或已指定 attack_ip 时才首查；预挂载但未指定 IP 的弹窗不发无条件全量请求
+      if (isOwnRoute || this.attack_ip !== '') {
+        this.getList("");
+      }
     });
   },
   watch: {
@@ -1462,21 +1472,30 @@ export default Vue.extend({
       this.displayColumns = columns;
       this.saveColumnConfig();
     },
+    applyAttackIpSearchState() {
+      if (this.attack_ip === "") return;
+      this.searchformData.src_ip = this.attack_ip;
+      // 风险详情默认落在安全事件视图（命中明细）；旁边的「全部行为」页签是该 IP 的访问日志视图
+      this.searchformData.view_type = 'event';
+      this.quickRange = '0';
+      this.$set(this.dateControl, "range1", ["2022-01-01 00:00:00", NowDate + " 23:59:59"]);
+      this.searchformData.unix_add_time_begin = ConvertStringToUnix(this.dateControl.range1[0]).toString();
+      this.searchformData.unix_add_time_end = ConvertStringToUnix(this.dateControl.range1[1]).toString();
+      this.pagination.current = 1;
+    },
     updateSearchFormAttackPage() {
-      console.log("updateSearchFormAttackPage")
       if (this.attack_ip != "") {
-        console.log("attack ip index", this.attack_ip)
-        this.searchformData.src_ip = this.attack_ip
-        // 风险详情默认落在安全事件视图（命中明细）；旁边的「全部行为」页签是该 IP 的访问日志视图
-        this.searchformData.view_type = 'event'
-        this.dateControl.range1[0] = "2022-01-01 00:00:00"
-        this.dateControl.range1[1] = NowDate + " 23:59:59"
-        this.searchformData.unix_add_time_begin = ConvertStringToUnix(this.dateControl.range1[0]).toString()
-        this.searchformData.unix_add_time_end = ConvertStringToUnix(this.dateControl.range1[1]).toString()
-        this.pagination.current = 1
-        this.getList("")
+        this.applyAttackIpSearchState();
+        this.getList("");
       }
-
+    },
+    onFormReset() {
+      if (this.attack_ip !== '') {
+        // 内嵌 IP 详情弹窗中点「重置」时保留当前目标 IP 与默认全时间安全事件视图
+        this.$nextTick(() => {
+          this.applyAttackIpSearchState();
+        });
+      }
     },
     // 条数写成人能读的样子：13.5 万条 而不是 135140
     fmtCnt(n) {
@@ -1692,9 +1711,12 @@ export default Vue.extend({
         delete requestData.unix_add_time_end;
       }
 
+      const reqSeq = ++this.listRequestSeq;
+      this.dataLoading = true;
       this.$request
         .post('/waflog/attack/list', requestData)
         .then((res) => {
+          if (reqSeq !== this.listRequestSeq) return;
           let resdata = res
           console.log(resdata)
           if (resdata.code === 0) {
@@ -1723,12 +1745,13 @@ export default Vue.extend({
           }
         })
         .catch((e: Error) => {
+          if (reqSeq !== this.listRequestSeq) return;
           console.log(e);
         })
         .finally(() => {
+          if (reqSeq !== this.listRequestSeq) return;
           this.dataLoading = false;
         });
-      this.dataLoading = true;
     },
     // 加载当前页日志的 AI 训练标签修正状态
     loadAiMarks() {
@@ -1970,10 +1993,12 @@ export default Vue.extend({
       this.getList("")
     },
     resetState() {
-      console.log("来自上级得状态清理")
-      this.$refs.form.reset()
-      this.dateControl.range1[0] = NowDate + " 00:00:00"
-      this.dateControl.range1[1] = NowDate + " 23:59:59"
+      this.listRequestSeq++
+      this.data = []
+      if (this.$refs.form && this.$refs.form.reset) {
+        this.$refs.form.reset()
+      }
+      this.$set(this.dateControl, "range1", [NowDate + " 00:00:00", NowDate + " 23:59:59"])
       this.searchformData.unix_add_time_begin = ConvertStringToUnix(this.dateControl.range1[0]).toString()
       this.searchformData.unix_add_time_end = ConvertStringToUnix(this.dateControl.range1[1]).toString()
     },

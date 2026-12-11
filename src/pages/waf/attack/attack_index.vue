@@ -203,11 +203,11 @@
       :header="$t('page.attack_log.attack_ip_visit_detail_list_header')"
       :visible.sync="attackIpVisible"
       width="100%"
-      :confirmOnEnter="true"
+      :confirmOnEnter="false"
       :onConfirm="() => { this.resetChildState() }"
       :onClose="() => {  this.resetChildState() }"
     >
-      <web-log-list ref="childLog" :attack_ip="trans_to_parent_ip"></web-log-list>
+      <web-log-list v-if="attackIpVisible" ref="childLog" :attack_ip="trans_to_parent_ip"></web-log-list>
     </t-dialog>
 
     <!-- 加入观察名单 -->
@@ -694,11 +694,9 @@ export default Vue.extend({
     rehandleChange(changeParams, triggerAndData) {
     },
     handleClickDetail(e) {
-      console.log(e)
       const { ip } = e.row
-      console.log(ip)
-      this.attackIpVisible = true
       this.trans_to_parent_ip = ip
+      this.attackIpVisible = true
     },
     // 观察名单：加入/续期（已存在则到期时间取更晚者）
     openWatchDialog(row) {
@@ -830,7 +828,11 @@ export default Vue.extend({
     },
     resetChildState(){
       this.attackIpVisible = false
-      this.$refs.childLog.resetState()
+      this.trans_to_parent_ip = ''
+      const childLog = this.$refs.childLog as any
+      if (childLog && childLog.resetState) {
+        childLog.resetState()
+      }
     },
     //删除tag
     handleDeleteTag(tagName){
