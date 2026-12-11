@@ -150,6 +150,8 @@ export const INITIAL_TRANSPORT = {
   idle_conn_timeout: "0",
   tls_handshake_timeout: "0",
   expect_continue_timeout: "0",
+  sni_mode: "auto",
+  sni_host: "",
 };
 
 // 响应压缩（反代 Gzip/Brotli）
