@@ -98,3 +98,11 @@ export function wafRuleAiPromptApi(params) {
     params: params
   })
 }
+// 日志详情页一键按路径+字段豁免（预览/创建/合并 RF.AllowField 规则）
+export function wafRuleQuickAllowFieldApi(params) {
+  return request({
+    url: '/wafhost/rule/quick-allow-field',
+    method: 'post',
+    data: params
+  })
+}

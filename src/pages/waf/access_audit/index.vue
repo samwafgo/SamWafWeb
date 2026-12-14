@@ -115,7 +115,7 @@ const STATIC_ROOT_EVENTS = ['config_role_denied', 'config_static_root_change', '
 const CONFIG_BACKUP_EVENTS = ['config_backup_export', 'config_backup_import', 'config_backup_rollback'];
 const CONFIG_EVENTS = [
   'config_ssl_export_write', 'config_batch_task_run', 'config_diag_package',
-  'config_security_report', 'config_log_export',
+  'config_security_report', 'config_log_export', 'config_quick_allow_field',
   ...CONFIG_BACKUP_EVENTS, ...TUNNEL_EVENTS, ...STATIC_ROOT_EVENTS,
 ];
 // 网站密码访问（站点级密码那道门），与统一访问认证是两套独立功能，前缀也分开

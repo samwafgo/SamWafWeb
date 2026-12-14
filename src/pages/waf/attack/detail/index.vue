@@ -76,6 +76,50 @@
           <t-icon name="info-circle" />
           <span>{{ $t('page.visit_log.detail.payload_missing') }}</span>
         </div>
+
+        <!-- P0/P1 检测归因摘要条与一键按字段加白 -->
+        <div v-if="parsedMatchDetail" class="vd-match-bar" :class="{ 'vd-match-bar--ineligible': !parsedMatchDetail.allow_field_eligible }">
+          <div class="vd-match-left">
+            <div class="vd-match-head">
+              <span class="vd-match-title">{{ $t('page.visit_log.detail.match_detail.title') }}</span>
+              <t-tag theme="primary" variant="light" size="small">{{ parsedMatchDetail.module }}</t-tag>
+              <t-tag v-if="matchEngineLabel" theme="default" variant="light" size="small">{{ matchEngineLabel }}</t-tag>
+            </div>
+            <div class="vd-match-kv">
+              <span class="vd-match-item">
+                <span class="vd-match-k">{{ $t('page.visit_log.detail.match_detail.location') }}：</span>
+                <code class="vd-match-code">{{ matchLocationLabel }}</code>
+              </span>
+              <span v-if="parsedMatchDetail.field" class="vd-match-item">
+                <span class="vd-match-k">{{ $t('page.visit_log.detail.match_detail.field') }}：</span>
+                <code class="vd-match-code">{{ parsedMatchDetail.field }}</code>
+                <t-tooltip :content="$t('common.copy')">
+                  <a class="vd-copy" @click="copyText(parsedMatchDetail.field)"><t-icon name="file-copy" /></a>
+                </t-tooltip>
+              </span>
+              <span v-if="parsedMatchDetail.sample" class="vd-match-item">
+                <span class="vd-match-k">{{ $t('page.visit_log.detail.match_detail.sample') }}：</span>
+                <code class="vd-match-sample">{{ parsedMatchDetail.sample }}</code>
+              </span>
+            </div>
+          </div>
+          <div class="vd-match-right">
+            <template v-if="parsedMatchDetail.allow_field_eligible && detail_data.host_code">
+              <t-button theme="primary" size="small" @click="quickAllowDialogVisible = true">
+                {{ $t('page.visit_log.detail.match_detail.allow_field_btn') }}
+              </t-button>
+              <span class="vd-match-hint">{{ $t('page.visit_log.detail.match_detail.allow_field_hint') }}</span>
+            </template>
+            <template v-else>
+              <t-tag theme="warning" variant="light" size="small">{{ $t('page.visit_log.detail.match_detail.ineligible_tag') }}</t-tag>
+              <span class="vd-match-hint">
+                {{ parsedMatchDetail.ambiguous
+                  ? $t('page.visit_log.detail.match_detail.ineligible_ambiguous')
+                  : $t('page.visit_log.detail.match_detail.ineligible_non_field') }}
+              </span>
+            </template>
+          </div>
+        </div>
       </div>
 
       <!-- 关键指标带 -->
@@ -331,6 +375,15 @@
         </t-form>
       </div>
     </t-dialog>
+
+    <quick-allow-field-dialog
+      :visible.sync="quickAllowDialogVisible"
+      :host-code="detail_data.host_code || ''"
+      :host-name="detail_data.host || ''"
+      :req-uuid="detail_data.req_uuid || ''"
+      :raw-url="detail_data.url || ''"
+      :match-detail="parsedMatchDetail || {}"
+    />
   </div>
 </template>
 <script lang="ts">
@@ -339,6 +392,7 @@ import { LogoAndroidIcon, SecuredFilledIcon, ShieldErrorFilledIcon, ErrorTriangl
 import { wafIPBlockAddApi } from '@/apis/ipblock';
 import { getHeaderCopyDetail, geWebLogDetail } from '@/apis/waflog/attacklog';
 import { get_detail_by_item_api, edit_system_config_api } from '@/apis/systemconfig';
+import QuickAllowFieldDialog from '../components/QuickAllowFieldDialog.vue';
 
 // 可映射到规则引擎请求侧字段的报文块，必须与规则编辑页 setRuleContentByMode 的 case 一一对应：
 // url/header/user_agent/cookies/body 是同名字段；post_form 在规则编辑页映射到 POST_FORM。
@@ -353,6 +407,7 @@ export default {
     ShieldErrorFilledIcon,
     ErrorTriangleFilledIcon,
     InfoCircleFilledIcon,
+    QuickAllowFieldDialog,
   },
   props: {
     prop_req_uuid: {
@@ -390,6 +445,7 @@ export default {
       httpCopyMaskVisible: false,
       httpAiMask: '',
       httpAiMaskVisible: false,
+      quickAllowDialogVisible: false,
       ipExtractDialogVisible: false,
       ipExtractFormData: {
         item: 'gwaf_proxy_header',
@@ -422,6 +478,29 @@ export default {
       const rule = this.detail_data.rule || '';
       const m = rule.match(/^OWASP:(\d+)/);
       return m ? m[1] : '';
+    },
+    parsedMatchDetail(): any {
+      const raw = this.detail_data && this.detail_data.match_detail;
+      if (!raw || typeof raw !== 'string') return null;
+      try {
+        const obj = JSON.parse(raw);
+        return obj && obj.module ? obj : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    matchEngineLabel(): string {
+      const md: any = this.parsedMatchDetail;
+      if (!md) return '';
+      if (md.engine && md.fp) return `${md.engine} · ${md.fp}`;
+      return md.engine || md.fp || '';
+    },
+    matchLocationLabel(): string {
+      const md: any = this.parsedMatchDetail;
+      if (!md || !md.location) return '—';
+      const key = `page.visit_log.detail.match_detail.loc_${md.location}`;
+      const translated = this.$t(key);
+      return translated === key ? md.location : translated;
     },
     // 防御动作 → 语义色
     // 防御动作 → 语义色。action 的完整取值来自后端 web_logs.ACTION，共 5 种：
