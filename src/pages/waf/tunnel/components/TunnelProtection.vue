@@ -147,10 +147,11 @@
                     <t-select v-model="region.unknown" class="action-control" :options="actions" :disabled="!!busy" />
                   </label>
                   <t-tag v-for="family in ['ipv4', 'ipv6']" :key="family" variant="light"
-                    :theme="detail[`${family}_country_available`] ? 'success' : 'warning'">
-                    {{ tr(detail[`${family}_country_available`] ? 'database_ready' : 'database_unavailable', { family: family === 'ipv4' ? 'IPv4' : 'IPv6' }) }}
+                    :theme="dbTagTheme(family)">
+                    {{ dbTagLabel(family) }}
                   </t-tag>
                 </div>
+                <t-alert v-if="provinceDbWarning" theme="warning" :message="provinceDbWarning" />
                 <t-alert v-if="region.enabled && region.fallback === 'deny'" theme="warning" :message="tr('fallback_warning')" />
                 <t-alert v-if="region.enabled && region.unknown === 'deny'" theme="warning" :message="tr('strict_warning')" />
                 <div class="protection-bar">
@@ -163,16 +164,25 @@
                     <thead><tr>
                       <th scope="col">#</th><th scope="col">{{ tr('rule_name') }}</th>
                       <th scope="col">{{ tr('operator') }}</th><th scope="col">{{ tr('country') }}</th>
+                      <th scope="col">{{ tr('province') }}</th>
                       <th scope="col">{{ tr('action') }}</th><th scope="col">{{ tr('enabled') }}</th>
                       <th scope="col">{{ $t('common.op') }}</th>
                     </tr></thead>
                     <tbody>
-                      <tr v-if="!region.rules.length"><td colspan="7">{{ tr('no_rules') }}</td></tr>
+                      <tr v-if="!region.rules.length"><td colspan="8">{{ tr('no_rules') }}</td></tr>
                       <tr v-for="(rule, index) in region.rules" :key="rule.key">
                         <td>{{ index + 1 }}</td>
                         <td><t-input v-model="rule.name" :disabled="!!busy" :aria-label="tr('rule_name')" /></td>
                         <td><t-select v-model="rule.operator" :disabled="!!busy" :options="operators" :aria-label="tr('operator')" /></td>
-                        <td><t-select v-model="rule.country" :disabled="!!busy" :options="countries" filterable :aria-label="tr('country')" /></td>
+                        <td><t-select v-model="rule.country" :disabled="!!busy" :options="countries" filterable :aria-label="tr('country')" @change="onRuleCountryChange(rule)" /></td>
+                        <td>
+                          <t-select v-if="rule.country === 'CN'" v-model="rule.province" :disabled="!!busy"
+                            :options="cnProvinceOptions" filterable clearable :placeholder="tr('province_all')"
+                            :aria-label="tr('province')" />
+                          <span v-else-if="isSpecialRegion(rule.country)" class="protection-note">{{ tr('province_not_applicable') }}</span>
+                          <t-input v-else v-model="rule.province" :disabled="!!busy"
+                            :placeholder="tr('province_placeholder')" :aria-label="tr('province')" />
+                        </td>
                         <td><t-select v-model="rule.action" :disabled="!!busy" :options="actions" :aria-label="tr('action')" /></td>
                         <td><t-switch v-model="rule.enabled" size="small" :disabled="!!busy" :aria-label="tr('enabled')" /></td>
                         <td class="protection-actions">
@@ -189,8 +199,13 @@
                 </div>
                 <div class="protection-inline">
                   <label>{{ tr('preview_country') }}
-                    <t-select v-model="previewCountry" class="country-control" :options="previewCountries" filterable />
+                    <t-select v-model="previewCountry" class="country-control" :options="previewCountries" filterable @change="previewProvince = ''" />
                   </label>
+                  <t-select v-if="previewCountry === 'CN'" v-model="previewProvince" class="province-control"
+                    :options="previewCNProvinces" filterable />
+                  <t-input v-else-if="previewCountry !== 'unknown' && !isSpecialRegion(previewCountry)"
+                    v-model="previewProvince" class="province-control" clearable
+                    :placeholder="tr('preview_province_placeholder')" />
                   <span class="preview-result" aria-live="polite">{{ previewResult }}</span>
                 </div>
                 <div class="protection-bar">
@@ -227,8 +242,15 @@ const stateThemes = {
   error: 'danger', expired: 'danger', disabled: 'default', nxdomain: 'warning', nodata: 'warning', unresolved: 'warning',
 };
 
-function ruleData({ name, operator, country, action, enabled }) {
-  return { name, operator, country, action, enabled };
+const SPECIAL_REGIONS = new Set(['HK', 'MO', 'TW']);
+const PINNED_REGION_ORDER = ['CN', 'HK', 'MO', 'TW'];
+const REGION_DISPLAY_OVERRIDES = {
+  zh: { CN: '中国', HK: '中国香港', MO: '中国澳门', TW: '中国台湾' },
+  en: { CN: 'China', HK: 'Hong Kong, China', MO: 'Macao, China', TW: 'Taiwan, China' },
+};
+
+function ruleData({ name, operator, country, province, action, enabled }) {
+  return { name, operator, country, province: (province || '').trim(), action, enabled };
 }
 
 function bindingData({ id, domain, family, enabled }) {
@@ -255,7 +277,7 @@ export default {
     return {
       detail: null, region: null, ddns: null, nextKey: 0,
       tab: 'ddns', busy: '', loadError: '', forbidden: false, confirmation: null,
-      previewCountry: 'unknown', maxRules: MAX_RULES, maxBindings: MAX_BINDINGS,
+      previewCountry: 'unknown', previewProvince: '', maxRules: MAX_RULES, maxBindings: MAX_BINDINGS,
       fixedAllow: '', fixedDeny: '', fixedTime: '',
     };
   },
@@ -278,14 +300,53 @@ export default {
     },
     countries() {
       const locale = this.$i18n.locale.replace('_', '-');
+      const isZh = locale.toLowerCase().startsWith('zh');
+      const overrides = isZh ? REGION_DISPLAY_OVERRIDES.zh : REGION_DISPLAY_OVERRIDES.en;
       let names;
       try { names = new Intl.DisplayNames([locale], { type: 'region' }); } catch { /* ISO codes work on older browsers. */ }
-      return ((this.detail && this.detail.countries) || []).map((value) => ({
-        value, label: names ? `${names.of(value)} · ${value}` : value,
-      })).sort((a, b) => a.label.localeCompare(b.label, locale));
+      return ((this.detail && this.detail.countries) || []).map((value) => {
+        const display = overrides[value] || (names ? names.of(value) : '');
+        return { value, label: display ? `${display} · ${value}` : value };
+      }).sort((a, b) => {
+        const pinA = PINNED_REGION_ORDER.indexOf(a.value);
+        const pinB = PINNED_REGION_ORDER.indexOf(b.value);
+        if (pinA !== -1 || pinB !== -1) {
+          if (pinA === -1) return 1;
+          if (pinB === -1) return -1;
+          return pinA - pinB;
+        }
+        return a.label.localeCompare(b.label, locale);
+      });
+    },
+    cnProvinces() {
+      return (this.detail && Array.isArray(this.detail.cn_provinces)) ? this.detail.cn_provinces : [];
+    },
+    cnProvinceOptions() {
+      return [
+        { value: '', label: this.tr('province_all') },
+        ...this.cnProvinces.map((value) => ({ value, label: value })),
+      ];
     },
     previewCountries() {
       return [{ value: 'unknown', label: this.tr('unknown_value') }, ...this.countries];
+    },
+    previewCNProvinces() {
+      return [
+        { value: '', label: this.tr('preview_province_unknown') },
+        ...this.cnProvinces.map((value) => ({ value, label: value })),
+      ];
+    },
+    hasEnabledProvinceRule() {
+      return Boolean(this.region && this.region.rules.some((rule) => rule.enabled && (rule.province || '').trim()));
+    },
+    provinceDbWarning() {
+      if (!this.detail || !this.region || !this.region.enabled || !this.hasEnabledProvinceRule) return '';
+      if (typeof this.detail.ipv4_province_available !== 'boolean') return '';
+      const missing = [];
+      if (!this.detail.ipv4_province_available) missing.push('IPv4');
+      if (!this.detail.ipv6_province_available) missing.push('IPv6');
+      if (!missing.length) return '';
+      return this.tr('province_db_warning', { families: missing.join(' / ') });
     },
     regionPayload() {
       if (!this.region) return null;
@@ -316,12 +377,36 @@ export default {
     previewResult() {
       if (!this.region.enabled) return this.tr('preview_off');
       if (this.previewCountry === 'unknown') return this.tr(`preview_unknown_${this.region.unknown}`);
-      const ruleIndex = this.region.rules.findIndex((rule) => rule.enabled && rule.country && (
-        rule.operator === 'eq' ? rule.country === this.previewCountry : rule.country !== this.previewCountry
-      ));
-      if (ruleIndex === -1) return this.tr(`preview_fallback_${this.region.fallback}`);
-      const rule = this.region.rules[ruleIndex];
-      return this.tr(`preview_rule_${rule.action}`, { number: ruleIndex + 1, name: rule.name || '—' });
+      const prov = (this.previewProvince || '').trim();
+      for (let i = 0; i < this.region.rules.length; i += 1) {
+        const rule = this.region.rules[i];
+        if (!rule.enabled || !rule.country) continue;
+        const ruleProv = (rule.province || '').trim();
+        if (!ruleProv) {
+          const matched = rule.operator === 'eq' ? rule.country === this.previewCountry : rule.country !== this.previewCountry;
+          if (matched) {
+            return this.tr(`preview_rule_${rule.action}`, { number: i + 1, name: rule.name || '—' });
+          }
+          continue;
+        }
+        if (this.previewCountry !== rule.country) {
+          if (rule.operator === 'ne') {
+            return this.tr(`preview_rule_${rule.action}`, { number: i + 1, name: rule.name || '—' });
+          }
+          continue;
+        }
+        if (!prov) {
+          return this.tr(`preview_province_unknown_${this.region.unknown}`);
+        }
+        const sameProv = rule.country === 'CN'
+          ? prov === ruleProv
+          : prov.toLowerCase() === ruleProv.toLowerCase();
+        const matched = rule.operator === 'eq' ? sameProv : !sameProv;
+        if (matched) {
+          return this.tr(`preview_rule_${rule.action}`, { number: i + 1, name: rule.name || '—' });
+        }
+      }
+      return this.tr(`preview_fallback_${this.region.fallback}`);
     },
     bindingRows() {
       const saved = new Map(this.detail.ddns.bindings.map((binding) => [binding.id, binding]));
@@ -405,8 +490,31 @@ export default {
       this.detail = null;
       this.loadError = this.tr('forbidden');
     },
+    isSpecialRegion(code) {
+      return SPECIAL_REGIONS.has(code);
+    },
+    onRuleCountryChange(rule) {
+      rule.province = '';
+    },
+    dbTagTheme(family) {
+      if (!this.detail || !this.detail[`${family}_country_available`]) return 'warning';
+      if (typeof this.detail[`${family}_province_available`] === 'boolean' && !this.detail[`${family}_province_available`]) {
+        return this.hasEnabledProvinceRule ? 'warning' : 'success';
+      }
+      return 'success';
+    },
+    dbTagLabel(family) {
+      const label = family === 'ipv4' ? 'IPv4' : 'IPv6';
+      if (!this.detail || !this.detail[`${family}_country_available`]) {
+        return this.tr('database_unavailable', { family: label });
+      }
+      if (typeof this.detail[`${family}_province_available`] === 'boolean') {
+        return this.tr(this.detail[`${family}_province_available`] ? 'database_province_ready' : 'database_country_only', { family: label });
+      }
+      return this.tr('database_ready', { family: label });
+    },
     addRule() {
-      this.region.rules.push({ key: ++this.nextKey, name: '', operator: 'eq', country: '', action: 'deny', enabled: true });
+      this.region.rules.push({ key: ++this.nextKey, name: '', operator: 'eq', country: '', province: '', action: 'deny', enabled: true });
     },
     moveRule(index, delta) {
       const [rule] = this.region.rules.splice(index, 1);
@@ -417,8 +525,20 @@ export default {
     },
     saveRegion() {
       const rules = this.region.rules.map((rule) => ({ ...ruleData(rule), name: rule.name.trim() }));
-      const badRule = rules.findIndex((rule) => !rule.name || Array.from(rule.name).length > 60
-        || /[\p{Cc}]/u.test(rule.name) || !this.detail.countries.includes(rule.country));
+      const badRule = rules.findIndex((rule) => {
+        if (!rule.name || Array.from(rule.name).length > 60 || /[\p{Cc}]/u.test(rule.name) || !this.detail.countries.includes(rule.country)) {
+          return true;
+        }
+        if (rule.province) {
+          if (Array.from(rule.province).length > 60 || /[\p{Cc}]/u.test(rule.province) || SPECIAL_REGIONS.has(rule.country)) {
+            return true;
+          }
+          if (rule.country === 'CN' && this.cnProvinces.length && !this.cnProvinces.includes(rule.province)) {
+            return true;
+          }
+        }
+        return false;
+      });
       if (badRule !== -1) {
         this.$message.warning(this.tr('invalid_rule', { number: badRule + 1 }));
         return;
@@ -596,9 +716,10 @@ export default {
 .protection-empty { min-height: 64px; padding-top: 8px; }
 .action-control { width: 104px; }
 .country-control { width: 210px; max-width: 100%; }
+.province-control { width: 200px; max-width: 100%; }
 .protection-scroll { overflow: auto; }
 .protection-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.region-table { min-width: 760px; }
+.region-table { min-width: 920px; }
 .ddns-table { min-width: 920px; }
 .protection-table th, .protection-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--td-component-border); }
 .protection-table th { background: var(--td-bg-color-secondarycontainer); white-space: nowrap; }
