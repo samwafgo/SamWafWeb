@@ -5232,6 +5232,10 @@ export default {
         ai_gen_valid: '校验通过',
         ai_gen_invalid: '校验未通过(可编辑后再用)',
         gpt_not_configured: '尚未配置 AI 密钥，点右上角「AI 参数设置」填写后即可使用',
+        geo_intranet_warn_ui: '提示：当前规则按国家/地区排除（!=）时，内网/局域网 IP 会被识别为「内网」并可能被误拦。如需放行内网访问，请增加排除内网条件。',
+        geo_intranet_warn_manual: '提示：规则包含 MF.COUNTRY != 条件，内网/回环 IP 会被解析为「内网」并可能被误拦。如需放行内网访问，建议配合 RF.IsPrivateIP(MF.SRC_IP) == false。',
+        geo_intranet_fix_btn: '一键排除内网 IP',
+        geo_intranet_fixed: '已追加排除内网 IP 条件',
       }
     },
     notice: {

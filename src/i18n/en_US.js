@@ -5223,6 +5223,10 @@ export default {
         ai_gen_valid: 'Validated',
         ai_gen_invalid: 'Not validated (edit before use)',
         gpt_not_configured: 'AI key not configured yet. Click "AI Settings" on the right to fill it in.',
+        geo_intranet_warn_ui: 'Note: Excluding by country (!=) also matches private/LAN IPs (resolved as "内网") and may block intranet access. Add an intranet exclusion if needed.',
+        geo_intranet_warn_manual: 'Note: MF.COUNTRY != also matches private/loopback IPs (resolved as "内网") and may block intranet access. Pair it with RF.IsPrivateIP(MF.SRC_IP) == false to exempt intranet traffic.',
+        geo_intranet_fix_btn: 'Exclude Private IPs',
+        geo_intranet_fixed: 'Added private IP exclusion condition',
       }
     },
     notice: {

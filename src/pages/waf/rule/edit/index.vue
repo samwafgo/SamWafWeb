@@ -135,6 +135,15 @@
             </t-row>
 
           </t-card>
+          <t-alert v-if="showUiGeoIntranetWarn" theme="warning" style="margin-top: 12px;">
+            <template #message>
+              <span>{{ $t('page.rule.detail.geo_intranet_warn_ui') }}</span>
+              <t-button v-if="canAutoAppendUiIntranetExclude" size="small" variant="outline" theme="warning"
+                style="margin-left: 12px;" @click="appendUiIntranetExclude">
+                {{ $t('page.rule.detail.geo_intranet_fix_btn') }}
+              </t-button>
+            </template>
+          </t-alert>
         </t-card>
         <!--规则编排 结束-->
 
@@ -209,6 +218,15 @@
                 <span class="rule-example-title">{{ $t('page.rule.detail.manual_code_rule_edit') }}</span>
               </div>
               <writeRule :valuecontent="formData.rule_content" @edtinput="edtinput"></writeRule>
+              <t-alert v-if="showManualGeoIntranetWarn" theme="warning" style="margin-top: 10px;">
+                <template #message>
+                  <span>{{ $t('page.rule.detail.geo_intranet_warn_manual') }}</span>
+                  <t-button size="small" variant="outline" theme="warning" style="margin-left: 12px;"
+                    @click="appendManualIntranetExclude">
+                    {{ $t('page.rule.detail.geo_intranet_fix_btn') }}
+                  </t-button>
+                </template>
+              </t-alert>
 
               <div class="rule-example-container">
                 <!-- 顶部工具条：分类 + 视图切换 -->
@@ -714,6 +732,32 @@ export default {
     // 当前分类下的示例
     filteredExamples() {
       return this.ruleExamples.filter((e) => e.cat === this.exampleCategory);
+    },
+    // UI 编排模式：拦截/封禁规则含 COUNTRY != 且未排除内网时给出提醒
+    showUiGeoIntranetWarn() {
+      if (this.formData.is_manual_rule != '0') return false;
+      const action = this.formData.rule_action || 'deny';
+      if (action === 'allow' || action === 'log') return false;
+      const list = (this.formData.rule_condition && this.formData.rule_condition.relation_detail) || [];
+      const hasCountryNe = list.some((c) => c.attr === 'COUNTRY' && c.attr_judge === '!=' && String(c.attr_val || '').trim() !== '' && String(c.attr_val || '').trim() !== '内网');
+      if (!hasCountryNe) return false;
+      const hasIntranetExclude = list.some((c) => c.attr === 'COUNTRY' && c.attr_judge === '!=' && String(c.attr_val || '').trim() === '内网');
+      return !hasIntranetExclude;
+    },
+    // 仅当条件为单条或且(&&)关系时提供一键追加，避免误改用户的或(||)组合逻辑
+    canAutoAppendUiIntranetExclude() {
+      const list = (this.formData.rule_condition && this.formData.rule_condition.relation_detail) || [];
+      return list.length <= 1 || this.formData.rule_condition.relation_symbol === '&&';
+    },
+    // 手工代码模式：含 MF.COUNTRY != 且未排除内网/私网 IP 时给出提醒
+    showManualGeoIntranetWarn() {
+      if (this.formData.is_manual_rule != '1') return false;
+      const code = this.formCodemirrorContent || this.formData.rule_content || '';
+      if (!/MF\s*\.\s*COUNTRY\s*!=\s*"[^"]+"/.test(code)) return false;
+      if (/RF\s*\.\s*(Allow|AllowAll|Log)\s*\(/.test(code)) return false;
+      if (/IsPrivateIP\s*\(/.test(code) || /MF\s*\.\s*COUNTRY\s*!=\s*"内网"/.test(code)) return false;
+      if (/RF\s*\.\s*(IPInCIDR|IPInRange|IPInRanges|IPMatch|IPInGroup)\s*\(/.test(code)) return false;
+      return true;
     },
   },
   beforeRouteUpdate(to, from) {
@@ -1367,6 +1411,35 @@ export default {
       })
       this.$message.success(this.$t('page.rule.detail.example_applied'))
     },
+    // UI 编排模式一键追加「国家 != 内网」条件
+    appendUiIntranetExclude() {
+      if (!this.formData.rule_condition) return;
+      const list = this.formData.rule_condition.relation_detail || [];
+      if (list.length <= 1) {
+        this.formData.rule_condition.relation_symbol = '&&';
+      }
+      list.push({
+        attr: 'COUNTRY',
+        attr_type: 'string',
+        attr_judge: '!=',
+        attr_val: '内网',
+        attr_val2: '',
+      });
+      this.onFormChange();
+      this.$message.success(this.$t('page.rule.detail.geo_intranet_fixed'));
+    },
+    // 手工代码模式一键在 MF.COUNTRY != "..." 后追加 && RF.IsPrivateIP(MF.SRC_IP) == false
+    appendManualIntranetExclude() {
+      const code = this.formCodemirrorContent || this.formData.rule_content || '';
+      const updated = code.replace(/(MF\s*\.\s*COUNTRY\s*!=\s*"[^"]+")/, '$1 && RF.IsPrivateIP(MF.SRC_IP) == false');
+      if (updated === code) return;
+      this.formData.rule_content = updated;
+      this.formCodemirrorContent = updated;
+      this.$nextTick(() => {
+        this.$bus.$emit('showcodeedit', updated);
+      });
+      this.$message.success(this.$t('page.rule.detail.geo_intranet_fixed'));
+    },
     // 构造示例数据（四类：命中动作/实战场景/组合条件/函数大全）
     buildRuleExamples() {
       const mk = (o) => ({
@@ -1389,7 +1462,7 @@ export default {
         mk({ cat: 'action', action: 'log', title: '仅记录（灰度观察）', desc: '命中只记日志不拦截，用于新规则上线前观察是否会误伤。', cond: 'MF.USER_AGENT.Contains("python-requests") == true', then: 'RF.Log();', effect: '命中写入日志但请求正常放行，确认无误后再改为拦截' }),
 
         // ===== 实战场景 =====
-        mk({ cat: 'scenario', action: 'deny', title: '拦截海外访问', desc: '只允许中国大陆访客，其余国家/地区一律拦截。', cond: 'MF.COUNTRY != "中国"', then: 'RF.Deny();', effect: '非中国大陆来源被拦截' }),
+        mk({ cat: 'scenario', action: 'deny', title: '拦截海外访问', desc: '只允许中国大陆及内网访客，其余国家/地区一律拦截（已排除内网IP防止误拦）。', cond: 'MF.COUNTRY != "中国" && RF.IsPrivateIP(MF.SRC_IP) == false', then: 'RF.Deny();', effect: '非中国大陆公网来源被拦截，内网正常放行' }),
         mk({ cat: 'scenario', action: 'deny', title: '拦截扫描器/攻击工具', desc: '通过 User-Agent 识别常见扫描器并拦截。', cond: 'RF.ContainsAnyIgnoreCase(MF.USER_AGENT, "sqlmap", "nikto", "nmap", "masscan", "acunetix") == true', then: 'RF.Deny();', effect: '常见扫描工具被挡在门外' }),
         mk({ cat: 'scenario', action: 'deny', title: '登录接口暴力破解防护', desc: '5分钟内登录失败超过10次的IP，访问登录接口时拦截。', cond: 'MF.URL.HasPrefix("/login") == true && MF.GetIPFailureCount(5) > 10', then: 'RF.Deny();', effect: '高频失败的IP被封，防撞库/爆破' }),
         mk({ cat: 'scenario', action: 'deny', title: '拦截危险文件访问', desc: '阻止访问 php/asp/jsp 等动态脚本文件（适合纯静态站）。', cond: 'RF.EndsWithAny(MF.URL, ".php", ".asp", ".jsp", ".aspx") == true', then: 'RF.Deny();', effect: '脚本文件访问被拒' }),
@@ -1398,12 +1471,13 @@ export default {
         mk({ cat: 'scenario', action: 'log', title: '灰度观察可疑UA', desc: '先用仅记录观察一段时间，确认不会误伤真实用户后再改为拦截。', cond: 'RF.ContainsAnyIgnoreCase(MF.USER_AGENT, "curl", "wget", "python") == true', then: 'RF.Log();', effect: '命中只记录，方便评估规则准确度' }),
 
         // ===== 组合条件 =====
-        mk({ cat: 'combo', action: 'deny', title: '多条件 AND（&&）', desc: '同时满足多个条件才命中：海外访客 且 访问登录接口。', cond: 'MF.COUNTRY != "中国" && MF.URL.HasPrefix("/login") == true', then: 'RF.Deny();', effect: '仅海外访问登录接口时才拦截' }),
+        mk({ cat: 'combo', action: 'deny', title: '多条件 AND（&&）', desc: '同时满足多个条件才命中：海外公网访客 且 访问登录接口（已排除内网IP）。', cond: 'MF.COUNTRY != "中国" && RF.IsPrivateIP(MF.SRC_IP) == false && MF.URL.HasPrefix("/login") == true', then: 'RF.Deny();', effect: '仅海外公网访问登录接口时才拦截' }),
         mk({ cat: 'combo', action: 'deny', title: '多条件 OR（||）', desc: '满足任意一个条件即命中：多个内网段任一。', cond: 'RF.IPInCIDR(MF.SRC_IP, "10.0.0.0/8") == true || RF.IPInCIDR(MF.SRC_IP, "192.168.0.0/16") == true', then: 'RF.Deny();', effect: '任一内网段来源都会命中' }),
         mk({ cat: 'combo', action: 'deny', title: '复合条件（非安全Bot + 高频失败）', desc: '不是搜索引擎等安全Bot，且短时间大量失败，判定为恶意。', cond: 'RF.Not(MF.IsSafeBot()) == true && MF.GetIPFailureCount(1) > 30', then: 'RF.Deny();', effect: '排除正规爬虫后拦截高频失败来源' }),
-        mk({ cat: 'combo', action: 'allow', title: 'salience 优先级（放行优先于拦截）', desc: '两条规则配合：办公室IP用高 salience 放行，海外访问用低 salience 拦截。命中多条时 salience 高者生效。需分两条规则分别创建。', multi: true, effect: '办公室IP即使来自海外也放行，其余海外访问被拦', code: `rule Roffice "办公室出口IP放行" salience 100 {\n    when\n        RF.IPInRanges(MF.SRC_IP, "203.0.113.10-203.0.113.20") == true\n    then\n        RF.Allow();\n}\n\nrule Roverseas "海外访问拦截" salience 10 {\n    when\n        MF.COUNTRY != "中国"\n    then\n        RF.Deny();\n}` }),
+        mk({ cat: 'combo', action: 'allow', title: 'salience 优先级（放行优先于拦截）', desc: '两条规则配合：办公室IP用高 salience 放行，海外访问用低 salience 拦截。命中多条时 salience 高者生效。需分两条规则分别创建。', multi: true, effect: '办公室IP即使来自海外也放行，其余海外访问被拦', code: `rule Roffice "办公室出口IP放行" salience 100 {\n    when\n        RF.IPInRanges(MF.SRC_IP, "203.0.113.10-203.0.113.20") == true\n    then\n        RF.Allow();\n}\n\nrule Roverseas "海外访问拦截" salience 10 {\n    when\n        MF.COUNTRY != "中国" && RF.IsPrivateIP(MF.SRC_IP) == false\n    then\n        RF.Deny();\n}` }),
 
         // ===== 函数大全 =====
+        mk({ cat: 'function', action: 'deny', title: 'IsPrivateIP — 判断是否内网/保留IP', desc: '判断IP是否为私网(10/172.16/192.168)、回环、链路本地或CGNAT地址；做地区拦截时建议配合 == false 排除内网。', cond: 'MF.COUNTRY != "中国" && RF.IsPrivateIP(MF.SRC_IP) == false', then: 'RF.Deny();', effect: '仅拦截海外公网IP，避免误拦内网访问' }),
         mk({ cat: 'function', action: 'deny', title: 'IPInRange — IP区间判断', desc: '判断IP是否落在起止区间内。', cond: 'RF.IPInRange(MF.SRC_IP, "172.16.0.0", "172.20.255.254") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'IPInRanges — 多区间/CIDR（类似SQL IN）', desc: '一次判断多个区间或CIDR，任一命中即真。', cond: 'RF.IPInRanges(MF.SRC_IP, "172.16.0.0-172.20.255.254", "10.0.0.0/8") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'IPInCIDR — CIDR网段判断', desc: '判断IP是否在CIDR网段内。', cond: 'RF.IPInCIDR(MF.SRC_IP, "192.168.1.0/24") == true', then: 'RF.Deny();' }),

@@ -58,6 +58,7 @@ const RF_FUNCS = [
   { text: 'Log();', dispZh: 'Log()', dispEn: 'Log()', zh: '动作：仅记录不拦截', en: 'Action: log only, do not block' },
   { text: 'Ban(10);', dispZh: 'Ban(分钟)', dispEn: 'Ban(minutes)', zh: '动作：拦截并临时封禁该IP，无需单独开启', en: 'Action: block and temporarily ban this IP; no separate switch required' },
   // IP 函数
+  { text: 'IsPrivateIP(MF.SRC_IP) == false', dispZh: 'IsPrivateIP(ip)', dispEn: 'IsPrivateIP(ip)', zh: '是否为内网/回环/保留IP（按地区拦截建议配合 == false 排除内网）', en: 'Whether IP is private/loopback/reserved (use == false with geo-blocking)' },
   { text: 'IPInRange(MF.SRC_IP, "", "")', dispZh: 'IPInRange(ip,起,止)', dispEn: 'IPInRange(ip,start,end)', zh: 'IP是否在起止区间内', en: 'IP within start-end range' },
   { text: 'IPInRanges(MF.SRC_IP, "")', dispZh: 'IPInRanges(ip,区间...)', dispEn: 'IPInRanges(ip,ranges...)', zh: 'IP是否在多个区间/CIDR之一', en: 'IP in any range/CIDR' },
   { text: 'IPInCIDR(MF.SRC_IP, "")', dispZh: 'IPInCIDR(ip,cidr)', dispEn: 'IPInCIDR(ip,cidr)', zh: 'IP是否在CIDR网段内', en: 'IP within CIDR' },
