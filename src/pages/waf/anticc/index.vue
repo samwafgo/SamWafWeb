@@ -37,7 +37,7 @@
       </div>
 
       <t-table :data="data" :columns="columns" row-key="id" vertical-align="top" :hover="true" :loading="dataLoading"
-        :pagination="pagination" @page-change="rehandlePageChange">
+        :pagination="pagination" :disable-data-page="true" @page-change="rehandlePageChange">
         <template #priority="{ row }">
           <t-tag variant="light">{{ row.priority }}</t-tag>
         </template>
@@ -419,12 +419,10 @@ export default Vue.extend({
       isEdit: false,
       formData: { ...INITIAL_DATA },
       pagination: {
-        defaultPageSize: 20,
+        current: 1,
+        pageSize: 20,
         total: 0,
-        defaultCurrent: 1,
       },
-      pageIndex: 1,
-      pageSize: 20,
     };
   },
   computed: {
@@ -708,15 +706,15 @@ export default Vue.extend({
       this.onSearch();
     },
     onSearch() {
-      this.pageIndex = 1;
+      this.pagination = { ...this.pagination, current: 1 };
       this.loadList();
     },
     loadList() {
       this.dataLoading = true;
       const params = {
         host_code: this.searchHostCode,
-        pageIndex: this.pageIndex,
-        pageSize: this.pageSize,
+        pageIndex: this.pagination.current,
+        pageSize: this.pagination.pageSize,
       };
       // 「全部网站」叠加分组时，把范围收敛到该分组下的站点，
       // 否则分组选了却仍列出全部站点的规则，两个筛选条件自相矛盾
@@ -734,7 +732,7 @@ export default Vue.extend({
       wafAntiCCRuleListApi(params).then((res) => {
         if (res.code === 0) {
           this.data = res.data.list || [];
-          this.pagination = { ...this.pagination, total: res.data.total, current: this.pageIndex };
+          this.pagination = { ...this.pagination, total: res.data.total };
         } else {
           this.$message.error(res.msg);
         }
@@ -743,8 +741,8 @@ export default Vue.extend({
       });
     },
     rehandlePageChange(curr) {
-      this.pageIndex = curr.current;
-      this.pageSize = curr.pageSize;
+      const nextCurrent = this.pagination.pageSize !== curr.pageSize ? 1 : curr.current;
+      this.pagination = { ...this.pagination, current: nextCurrent, pageSize: curr.pageSize };
       this.loadList();
     },
     isLegacyRule(row) {
