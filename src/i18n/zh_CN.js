@@ -448,6 +448,7 @@ export default {
       host_detail: "主机防护详情",
       host_protect_rule: "防御规则",
       host_protect_rule_edit: "防御规则编辑",
+      special_rule: "内置专项防护",
       allow_ip: "IP白名单",
       allow_url: "URL白名单",
       deny_ip: "IP黑名单",

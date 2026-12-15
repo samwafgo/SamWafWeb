@@ -448,6 +448,7 @@ export default {
       host_detail: "Host Protection Details",
       host_protect_rule: "Protection Rules",
       host_protect_rule_edit: "Edit Protection Rules",
+      special_rule: "Special Rules",
       allow_ip: "IP Allow List",
       allow_url: "URL Allow List",
       deny_ip: "IP Block List",
