@@ -2430,6 +2430,20 @@ export default {
         disable: "关闭（兼容原生WebSocket）",
         tips: "默认对该站点启用HTTP/2。当有安卓等原生WebSocket客户端(如uni.connectSocket)连接本站握手失败时，选择“关闭”让该站点只走HTTP/1.1即可修复；不影响其他站点。若已开启HTTP/3，关闭后该站点也不再广告h3。仅作用于HTTPS站点，改完对新连接立即生效。"
       },
+      grpc: {
+        label: "gRPC流式透传",
+        enable: "开启",
+        disable: "关闭（默认）",
+        tips: "适用于 NetBird、Headscale、gRPC 微服务等 HTTP/2 双向长流（仅 HTTPS/HTTP2 + application/grpc* 生效）。【仍可防御】IP 黑白名单、地区防御、CC 限流、路径路由、URL/请求头检测、访问日志；【不生效/自动跳过】请求体与响应体内容检测（正文 SQLi/XSS/OWASP/敏感词/上传检测）、响应缓冲、响应压缩、防篡改与缓存。同站点普通 HTTP/API 请求不受影响，仍走全量 WAF 防护。",
+        backend_mode_label: "默认回源方式",
+        backend_mode_auto: "自动（按后端地址协议）",
+        backend_mode_h2c: "明文 HTTP/2 (h2c) — http:// 后端",
+        backend_mode_tls_h2: "加密 HTTP/2 (TLS) — https:// 后端",
+        conflict_http2: "配置冲突：gRPC 强制依赖 HTTP/2，当前站点已关闭对外 HTTP/2，请先恢复启用 HTTP/2。",
+        fix_enable_http2: "一键恢复启用 HTTP/2",
+        warn_no_ssl: "提示：当前站点未开启 SSL。一期仅支持通过 HTTPS(HTTP/2) 入口接入 gRPC，建议先启用 SSL 证书。",
+        waf_scope_notice: "防护范围说明（仅对 HTTP/2 + application/grpc* 流量生效）：【仍可防御】IP 黑白名单、地区防御、CC 限流、路径路由、URL/请求头检测与访问日志；【不生效/跳过】正文内容检测（SQLi/XSS/OWASP/敏感词/上传）、响应缓冲、压缩、防篡改与缓存。同站点普通 HTTP/API 请求仍走全量 WAF 防护。"
+      },
       response_buffering: {
         label: "响应缓冲",
         enable: "开启（默认）",
@@ -4628,8 +4642,10 @@ export default {
       remote_ip_placeholder: "留空则使用主机名解析",
       remote_ip_tips: "可选。指定后直接连接该IP，跳过DNS解析",
       remote_scheme: "后端协议",
-      remote_scheme_tips: "连接后端使用的协议。自动=跟随客户端访问协议（HTTPS访问则HTTPS回源）；若后端只支持HTTP或只支持HTTPS，请显式选择",
+      remote_scheme_tips: "连接后端使用的协议。自动=跟随客户端访问协议；选择 gRPC(明文h2c) 或 gRPCS(TLS HTTP/2) 时，该路径的 HTTP/2 gRPC 流仍受 IP 黑白名单、地区防御、CC 限流与请求头/URL 检测保护，但正文内容检测（SQLi/XSS/OWASP/敏感词）、响应缓冲/压缩/防篡改/缓存不生效",
       scheme_auto: "自动（跟随客户端）",
+      scheme_grpc: "gRPC（明文 h2c）",
+      scheme_grpcs: "gRPCS（TLS HTTP/2）",
       response_time_out: "响应超时(秒)",
       response_time_out_tips: "等待后端返回响应头的超时时间。0=继承网站设置；大文件下载或后端慢启动可调大。注意：只限制等首字节，不限制下载传输时长",
       record_access_log: "记录访问请求",

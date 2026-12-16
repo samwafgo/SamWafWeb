@@ -2427,6 +2427,20 @@ export default {
         disable: "Disabled (native WebSocket compatible)",
         tips: "HTTP/2 is enabled for this site by default. If a native WebSocket client (e.g. Android uni.connectSocket) fails to handshake against this site, choose \"Disabled\" to force it to HTTP/1.1 only — this fixes it without affecting other sites. When HTTP/3 is enabled, disabling here also stops advertising h3 for this site. Applies to HTTPS sites only; takes effect on new connections immediately."
       },
+      grpc: {
+        label: "gRPC Streaming",
+        enable: "Enabled",
+        disable: "Disabled (default)",
+        tips: "For NetBird, Headscale, and gRPC bidirectional streams (applies only to HTTPS/HTTP2 + application/grpc*). [Active] IP allow/deny lists, geo-blocking, CC rate limiting, path routing, URL/header inspection, access logs. [Not Applied / Skipped] Body inspection (body SQLi/XSS/OWASP/sensitive words/upload checks), response buffering, compression, tamper protection, and caching. Normal HTTP/API requests on the same site remain under full WAF protection.",
+        backend_mode_label: "Upstream Protocol",
+        backend_mode_auto: "Auto (follow upstream scheme)",
+        backend_mode_h2c: "Cleartext HTTP/2 (h2c) — http:// upstream",
+        backend_mode_tls_h2: "TLS HTTP/2 (grpcs) — https:// upstream",
+        conflict_http2: "Conflict: gRPC requires HTTP/2, but Outbound HTTP/2 is currently disabled for this site. Please re-enable HTTP/2 first.",
+        fix_enable_http2: "Enable HTTP/2",
+        warn_no_ssl: "Note: SSL is currently disabled. Phase 1 only supports gRPC ingress over HTTPS (HTTP/2); please enable SSL for this site.",
+        waf_scope_notice: "WAF Scope (HTTP/2 + application/grpc* only): [Active] IP allow/deny lists, geo-blocking, CC rate limiting, path routing, URL/header checks, and access logs. [Skipped] Body inspection (SQLi/XSS/OWASP/sensitive words/upload), response buffering, compression, tamper protection, and caching. Normal HTTP/API traffic on the same site stays under full WAF protection."
+      },
       response_buffering: {
         label: "Response Buffering",
         enable: "Enabled (default)",
@@ -4625,8 +4639,10 @@ export default {
       remote_ip_placeholder: "Leave empty to resolve hostname",
       remote_ip_tips: "Optional. Connects to this IP directly, bypassing DNS resolution",
       remote_scheme: "Backend Protocol",
-      remote_scheme_tips: "Protocol used to connect the backend. Auto = follow the client's protocol (HTTPS client → HTTPS upstream). If the backend only supports HTTP or only HTTPS, choose it explicitly.",
+      remote_scheme_tips: "Protocol used to connect the backend. Auto = follow client protocol. For gRPC (cleartext h2c) or gRPCS (TLS HTTP/2), IP lists, geo-blocking, CC rate limiting, and URL/header checks remain active, while body inspection (SQLi/XSS/OWASP/sensitive words) and response buffering/compression/tamper/cache are skipped.",
       scheme_auto: "Auto (follow client)",
+      scheme_grpc: "gRPC (cleartext h2c)",
+      scheme_grpcs: "gRPCS (TLS HTTP/2)",
       response_time_out: "Response Timeout (s)",
       response_time_out_tips: "Timeout waiting for the backend response headers. 0 = inherit site setting; raise it for large downloads or slow backends. Note: only bounds the wait for the first byte, not the download transfer time.",
       record_access_log: "Record Access Requests",

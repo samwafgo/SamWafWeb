@@ -152,6 +152,8 @@ export const INITIAL_TRANSPORT = {
   expect_continue_timeout: "0",
   sni_mode: "auto",
   sni_host: "",
+  enable_grpc: "0",
+  grpc_backend_mode: "auto",
 };
 
 // 响应压缩（反代 Gzip/Brotli）

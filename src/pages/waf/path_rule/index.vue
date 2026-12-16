@@ -386,6 +386,8 @@ export default Vue.extend({
         { label: this.$t('page.path_rule.scheme_auto'), value: 'auto' },
         { label: 'HTTP',  value: 'http' },
         { label: 'HTTPS', value: 'https' },
+        { label: this.$t('page.path_rule.scheme_grpc'), value: 'grpc' },
+        { label: this.$t('page.path_rule.scheme_grpcs'), value: 'grpcs' },
       ],
     };
   },
@@ -531,6 +533,8 @@ export default Vue.extend({
       let schemeText;
       if (form.remote_scheme === 'http') schemeText = 'http';
       else if (form.remote_scheme === 'https') schemeText = 'https';
+      else if (form.remote_scheme === 'grpc') schemeText = 'grpc(h2c)';
+      else if (form.remote_scheme === 'grpcs') schemeText = 'grpcs(tls-h2)';
       else schemeText = this.$t('page.path_rule.preview_follow_client');
       // 去前缀后的后端路径
       let backendPath = sampleUrl;
