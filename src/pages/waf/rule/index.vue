@@ -161,7 +161,7 @@ const INITIAL_DATA = {
   remote_host: 'baidu2.com',
   remote_port: 80,
   ssl:'0',
-  remote_system:"宝塔",
+  remote_system:"默认",
   remote_app:"API业务系统",
   guard_status: '',
   remarks: '',

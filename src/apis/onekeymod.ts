@@ -46,3 +46,10 @@ export function wafParseNginxApi(params) {
     data: params
   })
 }
+//获取本机面板与 Nginx 虚拟主机配置目录预设
+export function wafOneKeyModPresetsApi() {
+  return request({
+    url: '/wafhost/onekeymod/presets',
+    method: 'get',
+  })
+}

@@ -9,8 +9,24 @@
             <t-form-item>
               {{ $t('page.one_key_mod.one_key_placeholder')}}
             </t-form-item>
-            <t-form-item  :label="$t('page.one_key_mod.baota_placeholder')" >
-              <t-input v-model="defaultFilePath" class="search-input" :placeholder="$t('page.one_key_mod.baota_placeholder')" clearable>
+            <t-form-item :label="$t('page.one_key_mod.panel_preset_label')">
+              <t-select
+                v-model="selectedPreset"
+                :placeholder="$t('page.one_key_mod.panel_preset_placeholder')"
+                style="width: 240px;"
+                clearable
+                @change="onPresetChange"
+              >
+                <t-option
+                  v-for="item in dirPresets"
+                  :key="item.key"
+                  :value="item.key"
+                  :label="item.exists ? `${item.name} (${$t('page.one_key_mod.panel_preset_detected')})` : item.name"
+                />
+              </t-select>
+            </t-form-item>
+            <t-form-item :label="$t('page.one_key_mod.nginx_path_label')">
+              <t-input v-model="defaultFilePath" class="search-input" :placeholder="$t('page.one_key_mod.nginx_path_placeholder')" clearable>
               </t-input>
             </t-form-item>
             <t-form-item>
@@ -99,7 +115,7 @@
   } from '@/apis/host';
 
 import {
-    wafOneKeyModDelApi,wafOneKeyModDetailApi,wafOneKeyModListApi,wafDoOneKeyModApi,wafRestoreOneKeyModApi
+    wafOneKeyModDelApi,wafOneKeyModDetailApi,wafOneKeyModListApi,wafDoOneKeyModApi,wafRestoreOneKeyModApi,wafOneKeyModPresetsApi
   } from '@/apis/onekeymod';
   import ImportNginx from './components/ImportNginx.vue';
   import {
@@ -124,7 +140,9 @@ import {
     data() {
       return {
         activeTab: 'port',
-        defaultFilePath:"/www/server/panel/vhost/nginx",
+        defaultFilePath: '',
+        selectedPreset: '',
+        dirPresets: [],
         addFormVisible: false,
         editFormVisible: false,
         guardVisible: false,
@@ -219,10 +237,33 @@ import {
       if (this.$route.query.tab === 'import') {
         this.activeTab = 'import'
       }
+      this.loadPresets()
       this.getList("")
     },
 
     methods: {
+      loadPresets() {
+        wafOneKeyModPresetsApi()
+          .then((res) => {
+            if (res.code === 0 && Array.isArray(res.data)) {
+              this.dirPresets = res.data;
+              const detected = this.dirPresets.find((item: any) => item.exists);
+              if (detected) {
+                this.selectedPreset = detected.key;
+                this.defaultFilePath = detected.path;
+              }
+            }
+          })
+          .catch((e: Error) => {
+            console.log(e);
+          });
+      },
+      onPresetChange(val: string) {
+        const hit = this.dirPresets.find((item: any) => item.key === val);
+        if (hit) {
+          this.defaultFilePath = hit.path;
+        }
+      },
       getList(keyword) {
         let that = this
         wafOneKeyModListApi( {

@@ -1805,7 +1805,7 @@ export default {
         main_suffix: "主端口",
         implied_suffix: "自动(HTTPS跳转)",
       },
-      port_tips: "输入您需要防护的网站端口 1. http是80 https 是 443 2.如果已经安装了宝塔，Nginx，IIS等 您需要手工改动端口成非80，或者非443端口",
+      port_tips: "输入您需要防护的网站端口 1. http是80 https 是 443 2.如果已经安装了 Nginx、IIS 或宝塔、小皮面板等，您需要手工改动端口成非80，或者非443端口",
       bind_more_port: " 绑定多个端口(可选):",
       bind_more_port_placeholder: "英文逗号隔开，如 80,8080",
       bind_more_port_tips: "适合情况:1. 如主端口443 有证书，需要用80做自动化证书申请(文件验证方式) 2.适合同一个网站多个端口同时服务非SSL情况",
@@ -2721,9 +2721,14 @@ export default {
       }
     },
     one_key_mod: {
-      one_key_placeholder: "由于单台服务器只能一个程序使用Web(80端口，443端口)，所以如果需要让Waf变为前置，那么此处需要将80=》81 ，443=》444。\n" +
-        "          SamWaf为了方便用户部署，新增一键修改宝塔Web端口。仅在Linux下可使用。",
-      baota_placeholder: "宝塔Nginx配置默认路径",
+      one_key_placeholder: "由于单台服务器只能由一个程序占用 Web 端口（80 / 443），如需将 SamWaf 作为前置防护，需先将后端 Web 端口由 80 调整为 81、443 调整为 444。\n" +
+        "          SamWaf 支持一键修改标准 Nginx 及宝塔、小皮面板等常见环境的虚拟主机端口（仅限 Linux）。注：SamWaf 与上述各面板均无任何隶属关系，本功能仅为方便用户部署使用。",
+      baota_placeholder: "Nginx配置目录",
+      panel_preset_label: "目录预设",
+      panel_preset_placeholder: "选择 Nginx 或面板目录预设",
+      panel_preset_detected: "已检测到",
+      nginx_path_label: "Nginx配置目录",
+      nginx_path_placeholder: "如 /etc/nginx/conf.d、/www/server/panel/vhost/nginx 或 /xp/panel/vhost/nginx",
       button_one_key_modify: "一键修改",
       modify_logs: "SamWaf一键修改记录",
       title_file_path: "文件路径",
@@ -2748,7 +2753,7 @@ export default {
       import_content: "Nginx配置",
       import_content_placeholder: "将 nginx 的 server 配置粘贴到此处，可一次粘贴多个 server 块",
       import_dir: "配置目录",
-      import_dir_placeholder: "宝塔 nginx vhost 目录，如 /www/server/panel/vhost/nginx",
+      import_dir_placeholder: "Nginx 或面板 vhost 目录，如 /etc/nginx/conf.d、/www/server/panel/vhost/nginx 或 /xp/panel/vhost/nginx",
       import_btn_parse: "解析",
       import_tip: "解析仅读取配置、不会修改任何文件。listen 端口将作为后端上游端口，SamWaf 对外按 http=80/https=443；一个 server 的多个域名会合并为一个主机（首个为主域名，其余进入绑定多域名）。请核对后再添加。",
       import_batch_title: "批量修改（应用到选中行）",
