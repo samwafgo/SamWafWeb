@@ -3,12 +3,17 @@ import 'nprogress/nprogress.css'; // progress bar style
 
 import store from '@/store';
 import router from '@/router';
+import { cancelPendingReadRequests } from '@/utils/request';
 
 NProgress.configure({ showSpinner: false });
 
 const whiteListRouters = store.getters['permission/whiteListRouters'];
 
 router.beforeEach(async (to, from, next) => {
+  // 跳过首次根路径重定向（from.path === '/'），避免误伤应用初始化阶段拉取的全局参数
+  if (from && from.path && from.path !== '/' && to.path !== from.path) {
+    cancelPendingReadRequests();
+  }
   NProgress.start();
 
   const token = store.getters['user/token'];

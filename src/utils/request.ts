@@ -19,7 +19,46 @@ declare module 'axios' {
     background?: boolean;
     /** 强制当作前台请求：失败照常弹通知（GET 默认不弹时用它覆盖） */
     foreground?: boolean;
+    /** 路由切换时保留该请求不被自动取消 */
+    keepOnRouteChange?: boolean;
   }
+}
+
+// 路由切换时可自动中止的只读请求取消令牌集合，避免慢查询占满浏览器 HTTP/1.1 并发槽位。
+// 注意：axios 0.27.2 使用 AbortController.signal 取消时会构造无参 new CanceledError()（err.config 为 undefined），
+// 使用 CancelToken.source() 可在立即 request.abort() 的同时携带精确标识，避免误伤调用方自行取消的请求。
+const ROUTE_CANCEL_REASON = '__SAMWAF_ROUTE_CHANGE_CANCEL__';
+const pendingReadCancelSources = new Set<any>();
+
+// 仅对可能扫描大库（统计聚合/日志列表/数据分析）的重只读接口启用路由切换自动取消，
+// 避免误伤轻量配置/监控页在 <keep-alive> 下的表单初始化与 loading 状态。
+const HEAVY_CANCELLABLE_PATHS = [
+  'wafstatsumday',
+  'wafstatsumdayrange',
+  'wafstatsumdaytopiprange',
+  'wafstatsiteoverview',
+  'wafstatsitedetail',
+  'waflog/attack/list',
+  'analysis/',
+];
+
+function isCancellableReadRequest(cfg: any): boolean {
+  if (!cfg || cfg.keepOnRouteChange === true || cfg.signal || cfg.cancelToken) return false;
+  const url = String(cfg.url || '').toLowerCase();
+  return HEAVY_CANCELLABLE_PATHS.some((p) => url.includes(p));
+}
+
+export function cancelPendingReadRequests(): void {
+  if (pendingReadCancelSources.size === 0) return;
+  const sources = Array.from(pendingReadCancelSources);
+  pendingReadCancelSources.clear();
+  sources.forEach((source) => {
+    try {
+      source.cancel(ROUTE_CANCEL_REASON);
+    } catch (e) {
+      /* ignore */
+    }
+  });
 }
 
 // 连接失败(网络/跨域)提示：每次页面加载最多提示一次，避免刷屏
@@ -183,6 +222,12 @@ instance.interceptors.request.use(
     if (!config.timeout) {
       config.timeout = getRequestTimeout()
     }
+    if (isCancellableReadRequest(config)) {
+      const source = axios.CancelToken.source();
+      config.cancelToken = source.token;
+      config.__routeCancelSource = source;
+      pendingReadCancelSources.add(source);
+    }
     return config
   },
   error => {
@@ -193,6 +238,10 @@ instance.interceptors.request.use(
 )
 instance.interceptors.response.use(
   (response) => {
+    const respCfg: any = response && response.config;
+    if (respCfg && respCfg.__routeCancelSource) {
+      pendingReadCancelSources.delete(respCfg.__routeCancelSource);
+    }
     if (response.status === 200) {
       const { data } = response;
       if (data.code === CODE.REQUEST_SUCCESS) {
@@ -259,7 +308,20 @@ instance.interceptors.response.use(
     }
   },
   (err) => {
-    if (axios.isCancel(err)) return Promise.reject(err);
+    const errCfg: any = err && err.config;
+    if (errCfg && errCfg.__routeCancelSource) {
+      pendingReadCancelSources.delete(errCfg.__routeCancelSource);
+    }
+    if (axios.isCancel(err) && err.message === ROUTE_CANCEL_REASON) {
+      // 路由切换主动中止重查询：必须 reject 让 <keep-alive> 页面的 .finally() 正常关闭 loading，且拦截器不弹任何提示
+      return Promise.reject(err);
+    }
+    if (
+      axios.isCancel(err) ||
+      (err && (err.code === 'ERR_CANCELED' || err.name === 'CanceledError' || err.name === 'AbortError'))
+    ) {
+      return Promise.reject(err);
+    }
     // 超时：后端“可达但响应过慢”（或网络慢），并非连不上/跨域。axios 超时表现为 code=ECONNABORTED 且无 response，
     // 若不单独处理会落入下面的「无法连接后端(CORS)」分支造成误导。这里单独提示（含超时秒数）并提供“重试”。
     const isTimeout =

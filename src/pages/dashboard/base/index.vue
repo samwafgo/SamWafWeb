@@ -10,6 +10,31 @@
       @close="handleDowngradeAck"
     />
 
+    <!-- 高频重复攻击日志折叠智能推荐（方案 A+B） -->
+    <t-alert
+      v-if="showLogFoldTip"
+      theme="warning"
+      class="row-container"
+      :close="true"
+      @close="handleDismissLogFoldTip"
+    >
+      <template #message>
+        检测到近 5 分钟存在高频同类重复攻击（单来源最高 {{ logFoldAdvice.peak_per_min }} 次/分钟，速率 {{ logFoldAdvice.sec_event_rps }} 条/秒），
+        开启日志折叠（推荐 {{ logFoldAdvice.recommended_k }} 条/分钟）预计可减少 {{ logFoldAdvice.estimated_saving_pct }}% 明细写入并缓解数据库压力，且不影响统计、封禁与文件/Kafka 出口。
+      </template>
+      <template #operation>
+        <span class="tips-link" style="margin-right: 12px;" @click="handleApplyLogFold(logFoldAdvice.recommended_k)">
+          一键设为 {{ logFoldAdvice.recommended_k }}
+        </span>
+        <span class="tips-link" style="margin-right: 12px;" @click="handleApplyLogFold(-1)">
+          开启自动保护
+        </span>
+        <span class="tips-link" @click="handleDismissLogFoldTip">
+          7天内不再提示
+        </span>
+      </template>
+    </t-alert>
+
     <!-- 升级须知提示条：处理完自动消失；收起只对本次升级生效，下次升级会重新出现 -->
     <t-alert
       v-if="showUpgradeTip"
@@ -111,6 +136,7 @@ import RankList from './components/RankList.vue';
 import {
   wafStatSysinfoapi
 } from '@/apis/stats';
+import { edit_system_config_by_item_api } from '@/apis/systemconfig';
 
 import {GetAnnouncementApi} from '@/apis/sysinfo'
 
@@ -172,7 +198,9 @@ export default {
         downgrade_msg: '',
       },
       upgradeTipClosed: false,
-      upgradePopupVisible: false
+      upgradePopupVisible: false,
+      logFoldAdvice: null as any,
+      logFoldTipDismissed: false,
     }
   },
   computed: {
@@ -181,6 +209,14 @@ export default {
     },
     showUpgradeTip() {
       return this.upgradeSummary.pending_count > 0 && !this.upgradeTipClosed;
+    },
+    showLogFoldTip() {
+      return (
+        this.logFoldAdvice &&
+        this.logFoldAdvice.should_recommend &&
+        this.logFoldAdvice.recommended_k > 0 &&
+        !this.logFoldTipDismissed
+      );
     },
     upgradeTipMessage() {
       const params = {
@@ -249,10 +285,45 @@ export default {
         this.tips[1].visable = res.data.is_default_account
         this.tips[2].visable = res.data.is_empty_otp
         this.tipsVisable = this.tips[0].visable || this.tips[1].visable || this.tips[2].visable
+        if (res.data && res.data.log_fold_advice) {
+          this.logFoldAdvice = res.data.log_fold_advice
+          const dismissUntil = Number(localStorage.getItem('waf_log_fold_dismiss_until') || 0)
+          this.logFoldTipDismissed = dismissUntil > Date.now()
+        }
       } ).catch((e: Error) => {
         console.log(e);
       }).finally(() => {})
 
+    },
+    handleApplyLogFold(val: number) {
+      edit_system_config_by_item_api({
+        item: 'log_fold_per_minute',
+        value: String(val),
+      }).then((res: any) => {
+        if (res && res.code === 0) {
+          this.logFoldTipDismissed = true
+          if (this.logFoldAdvice) {
+            this.logFoldAdvice.should_recommend = false
+            this.logFoldAdvice.current_setting = val
+          }
+          const msg = val === -1
+            ? '已开启同类安全事件自动保护（平时全量入库，洪峰自动削峰）'
+            : `已将同类安全事件折叠上限设为 ${val} 条/分钟，即时生效`
+          this.$message.success(msg)
+        } else {
+          this.$message.error((res && res.msg) || '保存失败')
+        }
+      }).catch(() => {
+        this.$message.error('保存日志折叠配置失败')
+      })
+    },
+    handleDismissLogFoldTip() {
+      this.logFoldTipDismissed = true
+      try {
+        localStorage.setItem('waf_log_fold_dismiss_until', String(Date.now() + 7 * 24 * 3600 * 1000))
+      } catch (e) {
+        /* ignore */
+      }
     },
     // 加载公告信息
     loadAnnouncements() {
