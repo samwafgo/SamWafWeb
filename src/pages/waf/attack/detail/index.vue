@@ -60,11 +60,17 @@
                 {{ $t('page.visit_log.detail.fp_report') }}
               </t-button>
             </t-tooltip>
-            <t-button v-if="isOwaspRule" variant="outline" theme="default" @click="goToOwaspRule">
+            <t-button v-if="isOwaspRule && !isOwaspRuleZero" variant="outline" theme="default" @click="goToOwaspRule">
               {{ $t('page.visit_log.detail.owasp_view_rule') }}
+            </t-button>
+            <t-button v-if="isOwaspRuleZero" theme="primary" variant="outline" @click="goToOwaspTuning">
+              {{ $t('page.visit_log.detail.owasp_go_tuning') }}
             </t-button>
             <t-button v-if="isOwaspRule" variant="outline" theme="default" @click="goToOwaspSandbox">
               {{ $t('page.visit_log.detail.owasp_sandbox_test') }}
+            </t-button>
+            <t-button v-if="canQuickSkipModule" variant="outline" theme="primary" @click="quickSkipDialogVisible = true">
+              {{ $t('page.visit_log.detail.quick_skip.open_btn') }}
             </t-button>
             <t-button v-if="!isEmbedded" variant="text" theme="default" @click="backPage">
               <t-icon name="backward" slot="icon" />
@@ -111,11 +117,19 @@
               <span class="vd-match-hint">{{ $t('page.visit_log.detail.match_detail.allow_field_hint') }}</span>
             </template>
             <template v-else>
-              <t-tag theme="warning" variant="light" size="small">{{ $t('page.visit_log.detail.match_detail.ineligible_tag') }}</t-tag>
+              <t-button v-if="isOwaspRuleZero" theme="primary" size="small" @click="goToOwaspTuning">
+                {{ $t('page.visit_log.detail.owasp_go_tuning') }}
+              </t-button>
+              <t-button v-else-if="canQuickSkipModule" theme="primary" size="small" @click="quickSkipDialogVisible = true">
+                {{ $t('page.visit_log.detail.quick_skip.open_btn') }}
+              </t-button>
+              <t-tag v-else theme="warning" variant="light" size="small">{{ $t('page.visit_log.detail.match_detail.ineligible_tag') }}</t-tag>
               <span class="vd-match-hint">
-                {{ parsedMatchDetail.ambiguous
-                  ? $t('page.visit_log.detail.match_detail.ineligible_ambiguous')
-                  : $t('page.visit_log.detail.match_detail.ineligible_non_field') }}
+                {{ isOwaspRuleZero
+                  ? $t('page.visit_log.detail.owasp_zero_hint')
+                  : (parsedMatchDetail.ambiguous
+                    ? $t('page.visit_log.detail.match_detail.ineligible_ambiguous')
+                    : $t('page.visit_log.detail.match_detail.ineligible_non_field')) }}
               </span>
             </template>
           </div>
@@ -384,6 +398,17 @@
       :raw-url="detail_data.url || ''"
       :match-detail="parsedMatchDetail || {}"
     />
+
+    <quick-skip-module-dialog
+      :visible.sync="quickSkipDialogVisible"
+      :host-code="detail_data.host_code || ''"
+      :host-name="detail_data.host || ''"
+      :raw-url="detail_data.url || ''"
+      :raw-method="detail_data.method || ''"
+      :raw-header="detail_data.header || ''"
+      :rule-title="detail_data.rule || ''"
+      :match-module="(parsedMatchDetail && parsedMatchDetail.module) || ''"
+    />
   </div>
 </template>
 <script lang="ts">
@@ -393,6 +418,7 @@ import { wafIPBlockAddApi } from '@/apis/ipblock';
 import { getHeaderCopyDetail, geWebLogDetail } from '@/apis/waflog/attacklog';
 import { get_detail_by_item_api, edit_system_config_api } from '@/apis/systemconfig';
 import QuickAllowFieldDialog from '../components/QuickAllowFieldDialog.vue';
+import QuickSkipModuleDialog from '../components/QuickSkipModuleDialog.vue';
 
 // 可映射到规则引擎请求侧字段的报文块，必须与规则编辑页 setRuleContentByMode 的 case 一一对应：
 // url/header/user_agent/cookies/body 是同名字段；post_form 在规则编辑页映射到 POST_FORM。
@@ -408,6 +434,7 @@ export default {
     ErrorTriangleFilledIcon,
     InfoCircleFilledIcon,
     QuickAllowFieldDialog,
+    QuickSkipModuleDialog,
   },
   props: {
     prop_req_uuid: {
@@ -446,6 +473,7 @@ export default {
       httpAiMask: '',
       httpAiMaskVisible: false,
       quickAllowDialogVisible: false,
+      quickSkipDialogVisible: false,
       ipExtractDialogVisible: false,
       ipExtractFormData: {
         item: 'gwaf_proxy_header',
@@ -478,6 +506,14 @@ export default {
       const rule = this.detail_data.rule || '';
       const m = rule.match(/^OWASP:(\d+)/);
       return m ? m[1] : '';
+    },
+    isOwaspRuleZero(): boolean {
+      return this.isOwaspRule && this.owaspRuleId === '0';
+    },
+    canQuickSkipModule(): boolean {
+      const a = this.detail_data.action || '';
+      const hostCode = this.detail_data.host_code || '';
+      return !!hostCode && (a === '阻止' || a === '禁止');
     },
     parsedMatchDetail(): any {
       const raw = this.detail_data && this.detail_data.match_detail;
@@ -703,6 +739,12 @@ export default {
       this.$router.push({
         path: '/sys/OwaspManage',
         query: { tab: 'rules', rule_id: this.owaspRuleId },
+      });
+    },
+    goToOwaspTuning() {
+      this.$router.push({
+        path: '/sys/OwaspManage',
+        query: { tab: 'tuning', focus: 'body_inspect_limit' },
       });
     },
     goToOwaspSandbox() {
