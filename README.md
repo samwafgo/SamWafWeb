@@ -1,5 +1,18 @@
 # SamWafWeb
 
+> [!IMPORTANT]
+> **前端版本定位与同步说明 / Frontend Status & Sync Notice**
+>
+> - **中文**：
+>   1. **当前正式版资源（Vue 2）**：本项目（`SamWafWeb`）是当前打包内置在 [SamWaf](https://github.com/samwafgo/SamWaf) 发行版资源中的前端界面。
+>   2. **备用版本（Vue 3）**：[SamWafWebVue3](https://github.com/samwafgo/SamWafWebVue3) 是为将来整体迁移、使用 Vue 3 最新特性而准备的**备用版本**。
+>   3. **双端同步规范**：在修改本项目（Vue 2）时，请**顺便将对应改动同步到 [SamWafWebVue3](https://github.com/samwafgo/SamWafWebVue3)**，保持双端功能一致。
+>
+> - **English**:
+>   1. **Current Bundled UI (Vue 2)**: This repository (`SamWafWeb`) is the frontend currently bundled inside official [SamWaf](https://github.com/samwafgo/SamWaf) releases.
+>   2. **Standby Version (Vue 3)**: [SamWafWebVue3](https://github.com/samwafgo/SamWafWebVue3) is maintained in parallel as a **standby version** in preparation for a future full migration to Vue 3 and its latest features.
+>   3. **Sync Guideline**: When making changes to this repository (Vue 2), please **also port the corresponding changes to [SamWafWebVue3](https://github.com/samwafgo/SamWafWebVue3)** to keep both frontends aligned.
+
 ## QuickStart
 
 1.
