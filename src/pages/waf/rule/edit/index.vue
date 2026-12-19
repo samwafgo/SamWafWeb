@@ -478,6 +478,7 @@ import {
 import { wafRuleListApi, wafRuleDelApi, wafRuleEditApi, wafRuleAddApi, wafRuleDetailApi, wafRuleFormatApi, wafRuleTestApi, wafRuleAiGenApi, wafRuleAiPromptApi } from '@/apis/rules';
 import { wafGptConfigGetApi } from '@/apis/gpt';
 import GptConfigDialog from '@/components/gpt-config/index.vue';
+import { backendLang } from '@/i18n';
 import { v4 as uuidv4 } from 'uuid';
 
 export default {
@@ -1297,7 +1298,7 @@ export default {
     },
     // 打开 AI 提示词弹窗（提示词唯一来源在后端，按当前界面语言取用）
     async openAiPrompt() {
-      const lang = (this.$i18n && this.$i18n.locale) || 'zh_CN'
+      const lang = backendLang((this.$i18n && this.$i18n.locale) || 'zh_CN')
       this.aiPromptDialogVisible = true
       try {
         const res = await wafRuleAiPromptApi({ lang })
@@ -1352,7 +1353,7 @@ export default {
       try {
         const res = await wafRuleAiGenApi({
           intent,
-          lang: (this.$i18n && this.$i18n.locale) || 'zh_CN',
+          lang: backendLang((this.$i18n && this.$i18n.locale) || 'zh_CN'),
           host_code: this.formData.rule_base.rule_domain_code || '',
         })
         if (res.code === 0 && res.data) {

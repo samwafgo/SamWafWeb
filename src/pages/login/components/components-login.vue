@@ -11,10 +11,10 @@
          同一时刻只留一条，新的覆盖旧的 -->
     <t-alert v-if="loginError" theme="error" :message="loginError" class="login-error-tip" close @close="loginError = ''" />
     <template v-if="type == 'password'">
-      <t-form-item name="lang" label="语言选择">
+      <t-form-item name="lang" :label="$t('common.language')">
         <t-select  v-model="langValue"
-                   placeholder="SelectLanguage"
-                   @change="changeLangEvent"  size="large"  title="Select Language">
+                   :placeholder="$t('common.language')"
+                   @change="changeLangEvent"  size="large"  :title="$t('common.language')">
           <t-option  v-for="(item, index) in langOptions"
                      :key="index"
                      :label="item.label"
@@ -74,7 +74,7 @@
   </t-form>
 </template>
 <script lang="ts">
-import i18n from '@/i18n'; // 确保导入全局 i18n 实例
+import i18n, { applyDocumentLang } from '@/i18n'; // 确保导入全局 i18n 实例
 import Vue from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import { UserIcon, LockOnIcon, BrowseOffIcon, BrowseIcon, RefreshIcon } from 'tdesign-icons-vue';
@@ -133,6 +133,10 @@ export default Vue.extend({
           value: "en_US",
           label: "English"
         },
+        {
+          value: "ru_RU",
+          label: "Русский"
+        },
       ]
     };
   },
@@ -156,20 +160,12 @@ export default Vue.extend({
     },
     // 切换语言
     changeLangEvent(value, context) {
-      switch (value) {
-        case "zh_CN":
-          this.langValue = value;
-          this.$i18n.locale = this.langValue;
-          localStorage.setItem("lang",this.langValue)
-          break;
-        case "en_US":
-          this.langValue = value;
-          this.$i18n.locale = this.langValue;
-          localStorage.setItem("lang",this.langValue)
-          break;
-        default:
-          break;
-      }
+      if (value !== "zh_CN" && value !== "en_US" && value !== "ru_RU") return;
+      this.langValue = value;
+      this.$i18n.locale = value;
+      localStorage.setItem("lang", value);
+      applyDocumentLang(value);
+      this.$store.commit('language/SET_LANGUAGE', value);
       //location.reload(); // 刷新页面
     },
     switchType(val) {

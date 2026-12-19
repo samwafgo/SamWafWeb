@@ -106,6 +106,7 @@
 
 <script lang="ts">
 import Vue from 'vue';
+import { backendLang } from '@/i18n';
 
 export default Vue.extend({
   name: 'UpgradeNotice',
@@ -147,7 +148,7 @@ export default Vue.extend({
   },
   methods: {
     lang() {
-      return localStorage.getItem('lang') || 'zh_CN';
+      return backendLang(localStorage.getItem('lang') || 'zh_CN');
     },
     loadAll() {
       this.loadSummary();
