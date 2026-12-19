@@ -194,7 +194,7 @@ export default Vue.extend({
     },
     isEn(): boolean {
       const lang = String((this.$i18n && this.$i18n.locale) || '').toLowerCase();
-      return lang.indexOf('en') === 0;
+      return lang.indexOf('en') === 0 || lang.indexOf('ru') === 0;
     },
     docs(): Array<{ label: string; url: string }> {
       const list: Array<{ label: string; url: string }> = [];

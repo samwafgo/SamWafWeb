@@ -14,7 +14,7 @@ const LANG_MARKERS = {
 
 export function normalizeReleaseLang(lang?: string): 'zh' | 'en' {
   const v = String(lang || '').toLowerCase();
-  if (v.startsWith('en')) return 'en';
+  if (v.startsWith('en') || v.startsWith('ru')) return 'en';
   return 'zh';
 }
 

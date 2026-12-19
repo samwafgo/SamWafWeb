@@ -133,7 +133,8 @@ export default {
     },
     // 预设服务商说明（按界面语言）
     gptPresetDesc(p) {
-      const en = ((this.$i18n && this.$i18n.locale) || '').toLowerCase().indexOf('en') === 0;
+      const lang = ((this.$i18n && this.$i18n.locale) || '').toLowerCase();
+      const en = lang.indexOf('en') === 0 || lang.indexOf('ru') === 0;
       return en ? p.en : p.zh;
     },
     // 应用预设：填 url + 选定/默认模型

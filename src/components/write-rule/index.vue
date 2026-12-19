@@ -91,12 +91,16 @@ const TOPLEVEL = [
 ]
 
 // 取当前语言的显示名/解释
+function wafIsEn() {
+  const lang = String(wafLang).toLowerCase()
+  return lang.indexOf('en') === 0 || lang.indexOf('ru') === 0
+}
 function wafDisp(it) {
-  const en = String(wafLang).toLowerCase().indexOf('en') === 0
+  const en = wafIsEn()
   return (en ? it.dispEn : it.dispZh) || it.displayText || it.text
 }
 function wafDesc(it) {
-  const en = String(wafLang).toLowerCase().indexOf('en') === 0
+  const en = wafIsEn()
   return (en ? it.en : it.zh) || ''
 }
 
