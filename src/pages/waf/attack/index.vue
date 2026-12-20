@@ -267,6 +267,8 @@
             a: logConfig.access_log_retention_days || '-'
           }) }}
           <a class="t-button-link" @click="openRetentionSetting">{{ $t('page.visit_log.retention_setting') }}</a>
+          <span style="margin: 0 6px; color: rgba(0,0,0,.25)">|</span>
+          <a class="t-button-link" @click="goToLogDataRetention">{{ $t('page.data_retention.log_jump_to_retention') }}</a>
         </div>
 
         <!-- 查询超出后端预算：给出「能怎么办」，而不是让人对着不完整的数字猜 -->
@@ -1635,6 +1637,9 @@ export default Vue.extend({
         const el = document.querySelector('.log-config-card');
         if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
+    },
+    goToLogDataRetention() {
+      this.$router.push({ name: 'DataRetention', query: { tab: 'log' } });
     },
     // 超预算时的一键补救：把时间范围收到最近 7 天再查
     narrowRange() {

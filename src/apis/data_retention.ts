@@ -51,3 +51,27 @@ export function wafDataRetentionVacuumApi() {
     method: 'post'
   })
 }
+
+// 获取日志库引擎、容量、保留期配置、孤儿表及最近清理状态
+export function wafDataRetentionLogStatusApi() {
+  return request({
+    url: '/wafhost/dataretention/log_status',
+    method: 'get'
+  })
+}
+
+// 一键触发日志库过期清理（实时表按行删 + 归档分区回收）
+export function wafDataRetentionLogRunCleanupApi() {
+  return request({
+    url: '/wafhost/dataretention/log_run_cleanup',
+    method: 'post'
+  })
+}
+
+// 压缩 SQLite 日志实时库并回收磁盘空间
+export function wafDataRetentionLogVacuumApi() {
+  return request({
+    url: '/wafhost/dataretention/log_vacuum',
+    method: 'post'
+  })
+}
