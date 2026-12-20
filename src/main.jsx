@@ -8,6 +8,7 @@ import App from './App.vue';
 import router from './router';
 import zhConfig from 'tdesign-vue/es/locale/zh_CN';
 import enConfig from 'tdesign-vue/es/locale/en_US'; // 英文多语言配置
+import ruConfig from 'tdesign-vue/es/locale/ru_RU'; // 俄文多语言配置
 import globalconfig from './utils/globalconfig'
 Vue.prototype.samwafglobalconfig = globalconfig;
 import bus from './bus/bus'
@@ -72,13 +73,15 @@ window.vm = new Vue({
     return {
       title: adminTitles.admin_title || (language === 'zh_CN'
         ? 'SamWaf网站防火墙系统（Web Application Firewall）'
-        : 'SamWaf Web Application Firewall'),
+        : language === 'ru_RU'
+          ? 'SamWaf — межсетевой экран для веб-приложений'
+          : 'SamWaf Web Application Firewall'),
     };
   },
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   render: (h) => {
         const currentLanguage = store.getters['language/currentLanguage'];
-        const globalConfig = currentLanguage === 'zh_CN' ? zhConfig :enConfig ;
+        const globalConfig = currentLanguage === 'zh_CN' ? zhConfig : currentLanguage === 'ru_RU' ? ruConfig : enConfig;
 
         return (
             <div>

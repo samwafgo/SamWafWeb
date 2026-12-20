@@ -343,6 +343,10 @@ docker compose up -d</pre>
             value: "en_US",
             label: "English"
           },
+          {
+            value: "ru_RU",
+            label: "Русский"
+          },
         ],
       };
     },
@@ -393,7 +397,7 @@ docker compose up -d</pre>
       changeLangEvent(value, context) {
         // 兼容 t-dropdown-item 的载荷：可能是字符串，也可能是 option 对象（{ value }）
         const lang = typeof value === 'string' ? value : (value && value.value) || '';
-        if (lang !== 'zh_CN' && lang !== 'en_US') return;
+        if (lang !== 'zh_CN' && lang !== 'en_US' && lang !== 'ru_RU') return;
         this.langValue = lang;
         this.$i18n.locale = lang;
         localStorage.setItem('lang', lang);

@@ -190,7 +190,8 @@ export default Vue.extend({
     },
     // 官方文档（按界面语言给中/英文档）
     docUrl(): string {
-      const en = ((this.$i18n && this.$i18n.locale) || '').toLowerCase().indexOf('en') === 0;
+      const lang = ((this.$i18n && this.$i18n.locale) || '').toLowerCase();
+      const en = lang.indexOf('en') === 0 || lang.indexOf('ru') === 0;
       return en ? 'https://doc.samwaf.com/en/' : 'https://doc.samwaf.com/';
     },
     issueUrl(): string {

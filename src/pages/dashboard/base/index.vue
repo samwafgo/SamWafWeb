@@ -139,6 +139,7 @@ import {
 import { edit_system_config_by_item_api } from '@/apis/systemconfig';
 
 import {GetAnnouncementApi} from '@/apis/sysinfo'
+import { backendLang } from '@/i18n';
 
 export default {
   name: 'DashboardBase',
@@ -341,7 +342,7 @@ export default {
     // 升级须知汇总：提示条 + 重要须知弹窗
     loadUpgradeSummary() {
       this.$request
-        .get('/upgradenotice/summary', { params: { lang: localStorage.getItem('lang') || 'zh_CN' } })
+        .get('/upgradenotice/summary', { params: { lang: backendLang(localStorage.getItem('lang') || 'zh_CN') } })
         .then((res) => {
           if (res.code !== 0 || !res.data) {
             return
