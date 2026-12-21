@@ -30,6 +30,8 @@
     <setting />
     <!-- AI 助手放在布局外层：三种布局(side/top/mix)下都可用 -->
     <ai-assistant />
+    <!-- 全站右边缘常驻实时安全动态入口与抽屉 -->
+    <live-incident-dock />
   </div>
 </template>
 
@@ -60,6 +62,7 @@ export default Vue.extend({
     LayoutSidebar,
     Setting,
     AiAssistant,
+    LiveIncidentDock: () => import('./components/LiveIncidentDock.vue'),
   },
   computed: {
     ...mapGetters({

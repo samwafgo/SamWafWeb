@@ -7,10 +7,12 @@
  */
 import { zh as logExport } from './logExport';
 import { zh as securityReport } from './securityReport';
+import { zh as liveIncident } from './liveIncident';
 
 export default {
   logExport,
   securityReport,
+  liveIncident,
   common: {
     yes: "是",
     no: "否",

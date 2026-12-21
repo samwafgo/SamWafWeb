@@ -7,10 +7,12 @@
  */
 import { en as logExport } from './logExport';
 import { en as securityReport } from './securityReport';
+import { en as liveIncident } from './liveIncident';
 
 export default {
   logExport,
   securityReport,
+  liveIncident,
   common: {
     yes: "Yes",
     no: "No",

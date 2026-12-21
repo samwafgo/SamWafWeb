@@ -311,6 +311,10 @@ export default Vue.extend({
              // 再弹一次用户会看到两条一样的消息。
              this.$bus.$emit('hostguard-ban', wsData.msg_data.message_attach);
              return
+          }else if(wsData.msg_cmd_type==="LiveIncident"){
+             // 实时安全动态：推送给全站右边缘动态抽屉与归档页，不污染顶栏铃铛
+             this.$bus.$emit('live-incident-update', wsData.msg_data.message_attach);
+             return
           }
           this.$store.commit('notification/addMsgData', wsData.msg_data);
         }else if(wsData.msg_code==="-999"){

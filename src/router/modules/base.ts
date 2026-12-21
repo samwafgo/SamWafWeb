@@ -30,6 +30,18 @@ export default [
         component: () => import('@/pages/dashboard/overview/index.vue'),
         meta: { title: 'menu.dashboard.overview_title'},
       },
+      {
+        path: 'live-incident',
+        name: 'DashboardLiveIncident',
+        component: () => import('@/pages/waf/live_incident/index.vue'),
+        meta: { title: 'liveIncident.menu_archive' },
+      },
+      {
+        path: 'live-incident-policy',
+        name: 'DashboardLiveIncidentPolicy',
+        component: () => import('@/pages/waf/live_incident/policy.vue'),
+        meta: { title: 'liveIncident.menu_policy' },
+      },
     ],
   },
 ];

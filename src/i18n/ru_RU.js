@@ -3,10 +3,12 @@
  */
 import { ru as logExport } from './logExport';
 import { ru as securityReport } from './securityReport';
+import { ru as liveIncident } from './liveIncident';
 
 export default {
   logExport,
   securityReport,
+  liveIncident,
   common: {
     yes: "Да",
     no: "Нет",
