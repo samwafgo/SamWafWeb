@@ -472,6 +472,7 @@ export default {
       firewall_ip_block: "Firewall IP Block",
       threat_ip: "Threat IP Feeds",
       cdn_ip: "CDN Origin IPs",
+      bot_pack: "Search Engine Bot Pack",
     },
     analysis: {
       parent_title: "Data Analysis",

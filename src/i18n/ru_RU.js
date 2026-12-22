@@ -467,7 +467,8 @@ export default {
       ip_ban: "Блокировки IP",
       firewall_ip_block: "Блокировка IP в системном межсетевом экране",
       threat_ip: "Фиды Threat Intelligence",
-      cdn_ip: "IP-адреса исходных серверов CDN"
+      cdn_ip: "IP-адреса исходных серверов CDN",
+      bot_pack: "База поисковых роботов"
     },
     analysis: {
       parent_title: "Анализ данных",

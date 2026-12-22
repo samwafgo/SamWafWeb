@@ -10,10 +10,28 @@
       @closed="onClosed"
     >
       <div slot="body">
-        <t-alert theme="info" size="small" :style="{ marginBottom: '12px' }">
+        <t-alert theme="info" size="small" :style="{ marginBottom: '10px' }">
           <template #message>
             <div>{{ $t('page.threatip.exclude.intro') }}</div>
             <div class="tie-note">{{ $t('page.threatip.exclude.intro_direction') }}</div>
+          </template>
+        </t-alert>
+
+        <!-- 主流搜索引擎官方 IP 段自动保护开关 -->
+        <t-alert :theme="botProtectEnabled ? 'success' : 'warning'" size="small" :style="{ marginBottom: '12px' }">
+          <template #message>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+              <div>
+                <strong>自动排除主流搜索引擎官方 IP 段：</strong>
+                <span v-if="botProtectEnabled">
+                  已开启（当前保护 <b>{{ botProtectCIDRCount }}</b> 条官方网段，必应/谷歌/百度等正规爬虫不会被 USTC 等公共黑名单误杀）
+                </span>
+                <span v-else>
+                  已关闭（公共威胁情报源可能误杀必应/谷歌等正规搜索引擎，建议开启）
+                </span>
+              </div>
+              <t-switch :value="botProtectEnabled" :loading="botProtectLoading" size="small" @change="onToggleBotProtect" />
+            </div>
           </template>
         </t-alert>
 
@@ -134,6 +152,7 @@ import {
   wafThreatIPExcludeAuditApi,
   wafThreatIPExcludeBuiltinApi,
 } from '@/apis/threatip';
+import { wafBotPackListApi, wafBotPackThreatLinkApi } from '@/apis/bot_pack';
 
 export default Vue.extend({
   name: 'ThreatExcludePanel',
@@ -153,6 +172,9 @@ export default Vue.extend({
       auditPagination: { total: 0, current: 1, pageSize: 10 },
       builtinLoading: false,
       builtinRows: [],
+      botProtectEnabled: true,
+      botProtectCIDRCount: 0,
+      botProtectLoading: false,
       builtinColumns: [
         { title: this.$t('page.threatip.exclude.col_entry'), colKey: 'entry', width: 220 },
         { title: this.$t('page.threatip.exclude.col_builtin_reason'), colKey: 'reason' },
@@ -204,6 +226,35 @@ export default Vue.extend({
       this.reload();
       this.loadAudit();
       this.loadBuiltin();
+      this.loadBotProtect();
+    },
+    loadBotProtect() {
+      wafBotPackListApi().then((res) => {
+        if (res.code === 0 && res.data) {
+          this.botProtectEnabled = !!res.data.threat_exclude_verified_bots;
+          this.botProtectCIDRCount = res.data.active_official_cidr_count || 0;
+        }
+      });
+    },
+    onToggleBotProtect(val) {
+      this.botProtectLoading = true;
+      wafBotPackThreatLinkApi({ enabled: val })
+        .then((res) => {
+          if (res.code === 0) {
+            this.botProtectEnabled = val;
+            if (res.data && typeof res.data.active_official_cidr_count === 'number') {
+              this.botProtectCIDRCount = res.data.active_official_cidr_count;
+            }
+            this.$message.success(res.msg || '已更新搜索引擎保护配置');
+            this.loadBuiltin();
+            this.$emit('changed');
+          } else {
+            this.$message.error(res.msg || '操作失败');
+          }
+        })
+        .finally(() => {
+          this.botProtectLoading = false;
+        });
     },
     loadBuiltin() {
       this.builtinLoading = true;

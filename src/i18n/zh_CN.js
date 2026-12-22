@@ -472,6 +472,7 @@ export default {
       firewall_ip_block: "防火墙IP封禁",
       threat_ip: "威胁情报IP订阅",
       cdn_ip: "CDN回源IP",
+      bot_pack: "搜索引擎爬虫库",
     },
     analysis: {
       parent_title: "数据分析",
