@@ -5235,6 +5235,7 @@ export default {
         inner_option_body: "Body",
         inner_option_port: "Request Port",
         inner_option_src_ip: "Visitor IP",
+        inner_option_country_code: "Visitor Country Code (ISO, e.g. CN/US/RU)",
         inner_option_country: "Visitor Country",
         inner_option_province: "Visitor Province",
         inner_option_city: "Visitor City",

@@ -5255,6 +5255,7 @@ export default {
         inner_option_body: "Тело запроса",
         inner_option_port: "Порт запроса",
         inner_option_src_ip: "IP посетителя",
+        inner_option_country_code: "Код страны посетителя (ISO, напр. CN/US/RU)",
         inner_option_country: "Страна посетителя",
         inner_option_province: "Регион посетителя",
         inner_option_city: "Город посетителя",

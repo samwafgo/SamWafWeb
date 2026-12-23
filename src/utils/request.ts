@@ -217,6 +217,7 @@ instance.interceptors.request.use(
     console.log("request",config)*/
     config.headers['X-Request-Time'] = Math.floor(Date.now() / 1000).toString()
     config.headers['X-Request-Id'] = uuidv4()
+    config.headers['X-Lang'] = localStorage.getItem('lang') || 'zh_CN'
     // 未显式指定超时的请求，按当前 localStorage 配置动态套用（0/未设都视为未指定）；
     // 单条请求自带的超时（如 AI 生成的长超时）保持不变。
     if (!config.timeout) {

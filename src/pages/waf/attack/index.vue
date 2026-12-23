@@ -384,9 +384,9 @@
 
 
           <template #action="{ row }">
-            <t-tag v-if="row.action === '放行'" shape="round" theme="success">{{ row.action }}</t-tag>
-            <t-tag v-if="row.action === '阻止'" shape="round" theme="danger">{{ row.action }}</t-tag>
-            <t-tag v-if="row.action === '禁止'" shape="round" theme="warning">{{ row.action }}</t-tag>
+            <t-tag v-if="row.action === '放行'" shape="round" theme="success">{{ $t('common.defense_status.pass') }}</t-tag>
+            <t-tag v-if="row.action === '阻止'" shape="round" theme="danger">{{ $t('common.defense_status.stop') }}</t-tag>
+            <t-tag v-if="row.action === '禁止'" shape="round" theme="warning">{{ $t('common.defense_status.forbid') }}</t-tag>
 
           </template>
           <template #rule="{ row }">

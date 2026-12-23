@@ -637,6 +637,10 @@ export default {
         value: 'SRC_IP'
       },
       {
+        label: this.$t('page.rule.detail.inner_option_country_code'),
+        value: 'COUNTRY_CODE'
+      },
+      {
         label: this.$t('page.rule.detail.inner_option_country'),
         value: 'COUNTRY'
       },

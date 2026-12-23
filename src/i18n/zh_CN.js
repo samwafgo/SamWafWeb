@@ -5239,6 +5239,7 @@ export default {
         inner_option_body: "访问BODY",
         inner_option_port: "请求端口",
         inner_option_src_ip: "访客IP",
+        inner_option_country_code: "访客国家代码 (ISO如CN/US/RU)",
         inner_option_country: "访客归属国家",
         inner_option_province: "访客归属省份",
         inner_option_city: "访客归属城市",
