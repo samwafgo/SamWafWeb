@@ -185,8 +185,16 @@ export default {
       save_failed: "Не удалось сохранить",
       delete_success: "Удалено",
       delete_failed: "Не удалось удалить",
-      delete_failed_msg: "Не удалось удалить: {msg}"
+      delete_failed_msg: "Не удалось удалить: {msg}",
+      save_fail: "Не удалось сохранить",
+      get_failed: "Не удалось получить данные"
     },
+    save_success: "Успешно сохранено",
+    delete_success: "Успешно удалено",
+    delete_failed: "Не удалось удалить",
+    operation_failed: "Ошибка операции",
+    data_not_found: "Данные не найдены",
+    default_value: "По умолчанию",
     column_config: "Настройка столбцов",
     save_column_config: "Сохранить настройку столбцов",
     reset_column_config: "Сбросить настройку столбцов",
@@ -486,6 +494,7 @@ export default {
     tunnel: {
       parent_title: "Защита туннелей",
       list_title: "Управление туннелями",
+      tunnel_detail: "Детали туннеля",
       tunnel_detail_title: "Детали туннеля"
     },
     application: {
@@ -1259,6 +1268,7 @@ export default {
       label_stat_dim: "Группировать по",
       dim_ip: "IP клиента",
       dim_ip_uri: "IP + URL",
+      dim_session: "Сессия (Session)",
       dim_cookie: "Значение Cookie",
       dim_header: "Значение заголовка",
       dim_query: "Значение query-параметра",
@@ -1665,6 +1675,7 @@ export default {
       latest_time: "Последнее обращение",
       ip_total_tag: "Набор сработавших правил",
       attack_ip_visit_detail_list_header: "Детали обращений IP",
+      log_only_mode: "Режим журнала",
       batch_delete_header: "Массовое удаление тегов правил",
       batch_delete_select_label: "Выберите теги правил для удаления:",
       batch_delete_select_placeholder: "Выберите теги правил (можно несколько)",
@@ -3845,6 +3856,7 @@ export default {
       label_bind_hosts: "Привязанные сайты",
       label_auto_tip: "SamWaf ежедневно в 3:00 автоматически извлекает информацию о сертификате из указанного ниже пути хранилища SSL-файлов и создаёт резервную копию текущего сертификата.",
       label_auto_load_path_switch: "Автозагрузка по пути",
+      label_auto_path: "Автоизвлечение пути сертификата",
       label_auto_load_path_tip: "При включении SamWaf ежедневно в 3:00 читает сертификат по указанному ниже пути и перезаписывает эту запись. Примечание: если сертификат управляется автовыпуском SamWaf, этот параметр отключается автоматически, чтобы продлённый сертификат не перезаписывался снова старым локальным файлом (конфликт двух автоматических каналов).",
       label_auto_key_path: "Путь к файлу ключа",
       label_auto_crt_path: "Путь к файлу .crt",

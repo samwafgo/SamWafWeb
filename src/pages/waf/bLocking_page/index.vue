@@ -482,7 +482,7 @@
         //阻止类型
         blocking_type: [
           {
-            label: this.$t('page.blocking_page.blocking_type.other_block'),
+            label: this.$t('page.blocking_page.regular_response'),
             value: 'other_block'
           },
         ],
