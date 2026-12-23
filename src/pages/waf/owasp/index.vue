@@ -4,7 +4,10 @@
       <help-block :summary="$t('page.owasp.alert_message')" doc="guide/Owasp" />
       <t-tabs v-model="activeTab" theme="card">
         <t-tab-panel value="rules" :label="$t('page.owasp.tab_rules')">
-          <rules-tab v-if="activeTab === 'rules'" :init-keyword="rulesInitKeyword" @ready="rulesInitKeyword = ''" @go-tuning="onGoTuning" />
+          <rules-tab v-if="activeTab === 'rules'" :init-keyword="rulesInitKeyword" @ready="rulesInitKeyword = ''" @go-tuning="onGoTuning" @go-custom-ext="onGoCustomExt" />
+        </t-tab-panel>
+        <t-tab-panel value="custom_ext" :label="$t('page.owasp.tab_custom_ext')">
+          <custom-ext-tab v-if="activeTab === 'custom_ext'" :init-file="customExtInitFile" />
         </t-tab-panel>
         <t-tab-panel value="tuning" :label="$t('page.owasp.tab_tuning')">
           <tuning-tab v-if="activeTab === 'tuning'" />
@@ -32,6 +35,7 @@
 <script lang="ts">
 import Vue from 'vue';
 import RulesTab from './components/RulesTab.vue';
+import CustomExtTab from './components/CustomExtTab.vue';
 import TuningTab from './components/TuningTab.vue';
 import UpgradeTab from './components/UpgradeTab.vue';
 import SandboxTab from './components/SandboxTab.vue';
@@ -41,11 +45,12 @@ import HitStatsTab from './components/HitStatsTab.vue';
 
 export default Vue.extend({
   name: 'OwaspManage',
-  components: { RulesTab, TuningTab, UpgradeTab, SandboxTab, ChangeLogTab, UsageTab, HitStatsTab },
+  components: { RulesTab, CustomExtTab, TuningTab, UpgradeTab, SandboxTab, ChangeLogTab, UsageTab, HitStatsTab },
   data() {
     return {
       activeTab: 'rules',
       rulesInitKeyword: '',
+      customExtInitFile: '',
     };
   },
   mounted() {
@@ -61,6 +66,10 @@ export default Vue.extend({
     },
     onGoTuning(_varName: string) {
       this.activeTab = 'tuning';
+    },
+    onGoCustomExt(file: string) {
+      this.customExtInitFile = file || '';
+      this.activeTab = 'custom_ext';
     },
   },
 });

@@ -144,3 +144,20 @@ export function owaspHitStatsApi(params?: { limit?: number; mode?: string }) {
 export function owaspHitStatsResetApi() {
   return request({ url: '/owasp/hit_stats/reset', method: 'post' })
 }
+
+// 用户自定义扩展文件（overrides/30-*.conf ~ 99-*.conf）
+export function owaspCustomFilesListApi() {
+  return request({ url: '/owasp/custom_files', method: 'get' })
+}
+export function owaspCustomFileValidateApi(data: { name: string; content: string }) {
+  return request({ url: '/owasp/custom_file/validate', method: 'post', data })
+}
+export function owaspCustomFileSaveApi(data: { name: string; content: string }) {
+  return request({ url: '/owasp/custom_file/save', method: 'post', data })
+}
+export function owaspCustomFileToggleApi(data: { name: string; enabled: boolean }) {
+  return request({ url: '/owasp/custom_file/toggle', method: 'post', data })
+}
+export function owaspCustomFileDeleteApi(data: { name: string }) {
+  return request({ url: '/owasp/custom_file/delete', method: 'post', data })
+}

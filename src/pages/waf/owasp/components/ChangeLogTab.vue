@@ -122,18 +122,21 @@ export default Vue.extend({
     },
     actionLabel(action: string): string {
       const map: Record<string, string> = {
-        disabled: this.$t('page.owasp.changelog.action_disabled'),
-        enabled:  this.$t('page.owasp.changelog.action_enabled'),
-        modified: this.$t('page.owasp.changelog.action_modified'),
-        reset:    this.$t('page.owasp.changelog.action_reset'),
-        tuning:   this.$t('page.owasp.changelog.action_tuning'),
+        disabled:       this.$t('page.owasp.changelog.action_disabled'),
+        enabled:        this.$t('page.owasp.changelog.action_enabled'),
+        modified:       this.$t('page.owasp.changelog.action_modified'),
+        reset:          this.$t('page.owasp.changelog.action_reset'),
+        tuning:         this.$t('page.owasp.changelog.action_tuning'),
+        custom_saved:   this.$t('page.owasp.changelog.action_custom_saved'),
+        custom_toggled: this.$t('page.owasp.changelog.action_custom_toggled'),
+        custom_deleted: this.$t('page.owasp.changelog.action_custom_deleted'),
       };
       return map[action] || action;
     },
     actionTheme(action: string): string {
-      if (action === 'disabled') return 'danger';
-      if (action === 'enabled') return 'success';
-      if (action === 'modified') return 'warning';
+      if (action === 'disabled' || action === 'custom_deleted') return 'danger';
+      if (action === 'enabled' || action === 'custom_saved') return 'success';
+      if (action === 'modified' || action === 'custom_toggled') return 'warning';
       if (action === 'reset') return 'default';
       if (action === 'tuning') return 'primary';
       return 'default';

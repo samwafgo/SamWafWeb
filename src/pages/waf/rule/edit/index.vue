@@ -10,7 +10,7 @@
       <!--Base Info Begin-->
       <t-card :title="$t('page.rule.detail.base_info')">
         <t-form-item :label="$t('page.rule.detail.rule_name')" name="rule_name">
-          <t-input :placeholder="$t('common.placeholder')" v-model="formData.rule_base.rule_name" />
+          <t-input :style="{ width: '480px' }" :placeholder="$t('common.placeholder')" v-model="formData.rule_base.rule_name" />
         </t-form-item>
         <t-form-item :label="$t('page.rule.detail.rule_domain_code')" name="rule_domain_code">
           <t-select v-model="formData.rule_base.rule_domain_code" clearable filterable :style="{ width: '480px' }">
@@ -20,12 +20,14 @@
           </t-select>
         </t-form-item>
         <t-form-item :label="$t('page.rule.detail.rule_salience')" name="salience">
-          <t-input :placeholder="$t('common.placeholder')" v-model="formData.rule_base.salience" />
-          <div class="form-item-tips">
-            <div>{{ $t('page.rule.detail.rule_salience_tips_1') }}</div>
-            <div>{{ $t('page.rule.detail.rule_salience_tips_2') }}</div>
-            <div>{{ $t('page.rule.detail.rule_salience_tips_3') }}</div>
-          </div>
+          <t-input :style="{ width: '480px' }" :placeholder="$t('common.placeholder')" v-model="formData.rule_base.salience" />
+          <template #help>
+            <div class="form-item-tips">
+              <div>{{ $t('page.rule.detail.rule_salience_tips_1') }}</div>
+              <div>{{ $t('page.rule.detail.rule_salience_tips_2') }}</div>
+              <div>{{ $t('page.rule.detail.rule_salience_tips_3') }}</div>
+            </div>
+          </template>
         </t-form-item>
         <t-form-item :label="$t('page.rule.detail.rule_manual')" name="is_manual_rule">
           <t-select :style="{ width: '480px' }" @change="changeManualRule" v-model="formData.is_manual_rule">
@@ -118,7 +120,7 @@
                   </t-form-item>
                 </div>
               </t-col>
-              <t-col :span="3" v-if="(condition_item.attr_judge || '').startsWith('system.')">
+              <t-col :span="3" v-if="(condition_item.attr_judge || '').startsWith('system.') || (condition_item.attr_judge || '').startsWith('RF.')">
                 <div>
                   <t-form-item :label="$t('page.rule.detail.function_judgment_result')" name="att_val2" :labelWidth="80">
                     <t-select clearable :style="{ width: '160px' }" v-model="condition_item.attr_val2" @change="onFormChange">
@@ -144,11 +146,18 @@
               </t-button>
             </template>
           </t-alert>
+          <t-alert v-if="showUiRegexRe2Warn" theme="error" :message="$t('page.rule.detail.regex_re2_warn')" style="margin-top: 10px;" />
+          <t-alert v-if="showUiRegexBodyWarn" theme="warning" :message="$t('page.rule.detail.regex_body_warn')" style="margin-top: 10px;" />
         </t-card>
         <!--规则编排 结束-->
 
         <!-- 规则脚本内容预览（仅 UI 模式显示） -->
         <t-card :title="$t('page.rule.detail.rule_script_content')">
+          <template #actions>
+            <t-button size="small" theme="warning" variant="outline" type="button" @click="handleTestRule">
+              {{ $t('page.rule.detail.test_rule') }}
+            </t-button>
+          </template>
           <pre class="rule-example-code">{{ rulePreviewContent || ruleDetail.rule_content }}</pre>
         </t-card>
 
@@ -158,9 +167,9 @@
       <!--Manual Rule-->
       <div v-if="formData.is_manual_rule == '1'">
         <t-card :title="$t('page.rule.detail.write_rule')">
-          <t-row>
+          <div class="manual-rule-layout">
             <!-- 左侧代码编辑区域 -->
-            <t-col flex="auto">
+            <div class="manual-rule-left">
               <!-- AI 生成规则面板 -->
               <div class="ai-gen-panel">
                 <div class="ai-gen-head">
@@ -216,6 +225,9 @@
               <div class="rule-example-header">
                 <code-icon />
                 <span class="rule-example-title">{{ $t('page.rule.detail.manual_code_rule_edit') }}</span>
+                <t-button size="small" theme="warning" variant="outline" type="button" class="manual-quick-test-btn" @click="handleTestRule">
+                  {{ $t('page.rule.detail.test_rule') }}
+                </t-button>
               </div>
               <writeRule :valuecontent="formData.rule_content" @edtinput="edtinput"></writeRule>
               <t-alert v-if="showManualGeoIntranetWarn" theme="warning" style="margin-top: 10px;">
@@ -227,6 +239,8 @@
                   </t-button>
                 </template>
               </t-alert>
+              <t-alert v-if="showManualRegexRe2Warn" theme="error" :message="$t('page.rule.detail.regex_re2_warn')" style="margin-top: 10px;" />
+              <t-alert v-if="showManualRegexBodyWarn" theme="warning" :message="$t('page.rule.detail.regex_body_warn')" style="margin-top: 10px;" />
 
               <div class="rule-example-container">
                 <!-- 顶部工具条：分类 + 视图切换 -->
@@ -294,10 +308,10 @@
                 </div>
 
               </div>
-            </t-col>
+            </div>
 
             <!-- 右侧系统变量参考区域 -->
-            <t-col flex="450px">
+            <div class="manual-rule-right">
               <div class="reference-container">
                 <t-tabs default-value="variables" theme="card">
                   
@@ -327,19 +341,19 @@
 
                 </t-tabs>
               </div>
-            </t-col>
-          </t-row>
+            </div>
+          </div>
         </t-card>
       </div>
 
-      <t-form-item style="margin-left: 100px">
+      <div class="rule-sticky-footer">
         <t-space size="10px">
           <!-- type = submit，表单中的提交按钮，原生行为 -->
           <t-button theme="primary" type="submit">{{ $t('common.submit') }}</t-button>
           <t-button theme="warning" type="button" @click="handleTestRule">{{ $t('page.rule.detail.test_rule') }}</t-button>
-          <t-button theme="primary" type="button" @click="backPage">{{ $t('common.return') }}</t-button>
+          <t-button theme="default" variant="outline" type="button" @click="backPage">{{ $t('common.return') }}</t-button>
         </t-space>
-      </t-form-item>
+      </div>
     </t-form>
 
     <!-- AI 提示词弹窗 -->
@@ -370,7 +384,43 @@
       @confirm="onConfirmTest"
       @cancel="onCancelTest"
     >
-      <t-form :data="testFormData" :label-width="120">
+      <t-radio-group v-model="testMode" variant="primary-filled" size="small" style="margin-bottom: 12px;">
+        <t-radio-button value="single">{{ $t('page.rule.detail.test_mode_single') }}</t-radio-button>
+        <t-radio-button value="batch">{{ $t('page.rule.detail.test_mode_batch') }}</t-radio-button>
+      </t-radio-group>
+
+      <t-form v-if="testMode === 'batch'" :label-width="120">
+        <t-form-item :label="$t('page.rule.detail.test_batch_urls_label')">
+          <t-textarea
+            v-model="testBatchUrls"
+            :placeholder="$t('page.rule.detail.test_batch_urls_ph')"
+            :autosize="{ minRows: 5, maxRows: 10 }"
+          />
+        </t-form-item>
+        <t-form-item v-if="testBatchResults.length > 0" :label="$t('page.rule.detail.test_result')">
+          <t-table
+            :data="testBatchResults"
+            :columns="[
+              { colKey: 'url', title: 'URL', ellipsis: true },
+              { colKey: 'status', title: $t('page.rule.detail.test_result'), width: 140 },
+            ]"
+            size="small"
+            rowKey="url"
+            bordered
+            stripe
+          >
+            <template #status="{ row }">
+              <t-tag v-if="row.error" theme="danger" variant="light">{{ row.error }}</t-tag>
+              <t-tag v-else-if="row.is_match" :theme="ruleActionTheme(row.effective_action)" variant="light">
+                {{ $t('page.rule.detail.test_batch_hit') }} · {{ ruleActionLabel(row.effective_action) }}
+              </t-tag>
+              <t-tag v-else theme="default" variant="light">{{ $t('page.rule.detail.test_batch_miss') }}</t-tag>
+            </template>
+          </t-table>
+        </t-form-item>
+      </t-form>
+
+      <t-form v-else :data="testFormData" :label-width="120">
         <t-form-item :label="$t('page.rule.detail.test_src_ip')" name="test_src_ip">
           <t-input v-model="testFormData.test_src_ip" :placeholder="$t('page.rule.detail.test_src_ip_placeholder')" />
         </t-form-item>
@@ -656,6 +706,14 @@ export default {
           label: this.$t('page.rule.detail.judge_has_suffix'),
           value: 'system.HasSuffix'
         },
+        {
+          label: this.$t('page.rule.detail.judge_regex_match'),
+          value: 'RF.RegexMatch'
+        },
+        {
+          label: this.$t('page.rule.detail.judge_regex_match_ignore_case'),
+          value: 'RF.RegexMatchIgnoreCase'
+        },
       ],
       relation_symbol_option: [{
         label: this.$t('page.rule.detail.judge_logic_and'),
@@ -683,6 +741,9 @@ export default {
       rulePreviewContent: "",//规则预览内容
       // 测试规则相关
       testDialogVisible: false,
+      testMode: 'single',
+      testBatchUrls: '/order.action;x=1/admin\n/order.action;jsessionid=ABC123/list\n/static/app.js.map;x=1\n/normal/index.html',
+      testBatchResults: [],
       testFormData: {
         test_src_ip: '127.0.0.1',
         test_host: 'example.com:80',
@@ -759,6 +820,27 @@ export default {
       if (/IsPrivateIP\s*\(/.test(code) || /MF\s*\.\s*COUNTRY\s*!=\s*"内网"/.test(code)) return false;
       if (/RF\s*\.\s*(IPInCIDR|IPInRange|IPInRanges|IPMatch|IPInGroup)\s*\(/.test(code)) return false;
       return true;
+    },
+    showUiRegexRe2Warn() {
+      if (this.formData.is_manual_rule != '0') return false;
+      const list = (this.formData.rule_condition && this.formData.rule_condition.relation_detail) || [];
+      return list.some((c) => (c.attr_judge || '').startsWith('RF.RegexMatch') && /(\(\?[=!<]|(?:^|[^\\])(?:\\\\)*\\[1-9])/.test(String(c.attr_val || '')));
+    },
+    showUiRegexBodyWarn() {
+      if (this.formData.is_manual_rule != '0') return false;
+      const list = (this.formData.rule_condition && this.formData.rule_condition.relation_detail) || [];
+      return list.some((c) => (c.attr_judge || '').startsWith('RF.RegexMatch') && c.attr === 'BODY');
+    },
+    showManualRegexRe2Warn() {
+      if (this.formData.is_manual_rule != '1') return false;
+      const code = this.formCodemirrorContent || this.formData.rule_content || '';
+      if (!/RF\s*\.\s*RegexMatch/.test(code)) return false;
+      return /\(\?[=!<]/.test(code);
+    },
+    showManualRegexBodyWarn() {
+      if (this.formData.is_manual_rule != '1') return false;
+      const code = this.formCodemirrorContent || this.formData.rule_content || '';
+      return /RF\s*\.\s*RegexMatch(?:IgnoreCase)?\s*\(\s*MF\s*\.\s*BODY\b/.test(code);
     },
   },
   beforeRouteUpdate(to, from) {
@@ -1201,7 +1283,8 @@ export default {
       }
     },
      onAttrJudgeChange(item) {
-      const isFunc = (item.attr_judge || '').startsWith('system.')
+      const judge = item.attr_judge || ''
+      const isFunc = judge.startsWith('system.') || judge.startsWith('RF.')
       if (!isFunc) {
         item.attr_val2 = ''
       } else {
@@ -1222,10 +1305,55 @@ export default {
     // 测试规则相关方法
     handleTestRule() {
       this.testResult = null;
+      this.testBatchResults = [];
       this.testDialogVisible = true;
     },
     async onConfirmTest() {
       const that = this;
+      if (that.testMode === 'batch') {
+        const urls = (that.testBatchUrls || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        if (urls.length === 0) {
+          that.$message.warning(that.$t('page.rule.detail.test_batch_urls_ph'));
+          return;
+        }
+        const results = [];
+        for (const u of urls.slice(0, 20)) {
+          try {
+            const res = await wafRuleTestApi({
+              rule_json: JSON.stringify(that.formData),
+              rule_content: that.formCodemirrorContent,
+              is_manual_rule: parseInt(that.formData.is_manual_rule),
+              rule_code: that.ruleuuid,
+              test_src_ip: that.testFormData.test_src_ip,
+              test_host: that.testFormData.test_host,
+              test_url: u,
+              test_method: that.testFormData.test_method,
+              test_user_agent: that.testFormData.test_user_agent,
+              test_referer: that.testFormData.test_referer,
+              test_header: that.testFormData.test_header,
+              test_cookies: that.testFormData.test_cookies,
+              test_body: that.testFormData.test_body,
+            });
+            if (res.code === 0 && res.data) {
+              results.push({
+                url: u,
+                is_match: !!res.data.is_match,
+                effective_action: res.data.effective_action || '',
+                error: '',
+              });
+            } else {
+              results.push({ url: u, is_match: false, effective_action: '', error: res.msg || '测试失败' });
+              break;
+            }
+          } catch (e) {
+            results.push({ url: u, is_match: false, effective_action: '', error: '请求异常' });
+            break;
+          }
+        }
+        that.testBatchResults = results;
+        that.$message.success('批量测试完成');
+        return;
+      }
       
       // 构建测试请求数据
       const testData = {
@@ -1463,6 +1591,8 @@ export default {
         mk({ cat: 'action', action: 'log', title: '仅记录（灰度观察）', desc: '命中只记日志不拦截，用于新规则上线前观察是否会误伤。', cond: 'MF.USER_AGENT.Contains("python-requests") == true', then: 'RF.Log();', effect: '命中写入日志但请求正常放行，确认无误后再改为拦截' }),
 
         // ===== 实战场景 =====
+        mk({ cat: 'scenario', action: 'deny', title: '拦截 Tomcat 矩阵参数路径拼接（放行 jsessionid）', desc: '基于 Go RE2 正则拦截 .action;xxx/ 绕过，并用 && 排除正常 ;jsessionid=，不受 OWASP DetectionOnly 观察期影响。', cond: 'RF.RegexMatch(MF.URL, "\\\\.action(;[^/]*)?/") == true && RF.RegexMatchIgnoreCase(MF.URL, ";jsessionid=[A-Za-z0-9_-]+") == false', then: 'RF.Deny();', effect: '精准拦截矩阵参数绕过，同时放行合法 jsessionid 会话' }),
+        mk({ cat: 'scenario', action: 'deny', title: '拦截 .js.map / .css.map 防 ;x=1 后缀绕过', desc: '使用忽略大小写正则封堵源码映射文件，防止附加 ;x=1 或查询串绕过纯后缀匹配。', cond: 'RF.RegexMatchIgnoreCase(MF.URL, "\\\\.(js|css)\\\\.map([;?#].*)?$") == true', then: 'RF.Deny();', effect: '无论大小写或分号参数均直接拦截' }),
         mk({ cat: 'scenario', action: 'deny', title: '拦截海外访问', desc: '只允许中国大陆及内网访客，其余国家/地区一律拦截（已排除内网IP防止误拦）。', cond: 'MF.COUNTRY != "中国" && RF.IsPrivateIP(MF.SRC_IP) == false', then: 'RF.Deny();', effect: '非中国大陆公网来源被拦截，内网正常放行' }),
         mk({ cat: 'scenario', action: 'deny', title: '拦截扫描器/攻击工具', desc: '通过 User-Agent 识别常见扫描器并拦截。', cond: 'RF.ContainsAnyIgnoreCase(MF.USER_AGENT, "sqlmap", "nikto", "nmap", "masscan", "acunetix") == true', then: 'RF.Deny();', effect: '常见扫描工具被挡在门外' }),
         mk({ cat: 'scenario', action: 'deny', title: '登录接口暴力破解防护', desc: '5分钟内登录失败超过10次的IP，访问登录接口时拦截。', cond: 'MF.URL.HasPrefix("/login") == true && MF.GetIPFailureCount(5) > 10', then: 'RF.Deny();', effect: '高频失败的IP被封，防撞库/爆破' }),
@@ -1488,6 +1618,8 @@ export default {
         mk({ cat: 'function', action: 'deny', title: 'ContainsAnyIgnoreCase — 包含任意（忽略大小写）', desc: '忽略大小写地判断是否包含任意子串。', cond: 'RF.ContainsAnyIgnoreCase(MF.USER_AGENT, "bot", "spider", "crawler") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'ContainsAll — 同时包含全部', desc: '字符串是否同时包含列表中全部子串。', cond: 'RF.ContainsAll(MF.URL, "/admin", ".php") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'StartsWithAny — 以任意前缀开头', desc: '字符串是否以列表中任意一个前缀开头。', cond: 'RF.StartsWithAny(MF.URL, "/admin", "/manage", "/api/internal") == true', then: 'RF.Deny();' }),
+        mk({ cat: 'function', action: 'deny', title: 'RegexMatch — 正则匹配（Go RE2，区分大小写）', desc: '基于 Go 标准库 RE2 线性引擎（防 ReDoS，内置编译缓存）；不支持 (?=...) 零宽断言与反向引用 \\1。', cond: 'RF.RegexMatch(MF.URL, "\\\\.action(;[^/]*)?/") == true', then: 'RF.Deny();', effect: '精确正则匹配路径/参数/UA 等任意请求字段' }),
+        mk({ cat: 'function', action: 'deny', title: 'RegexMatchIgnoreCase — 正则匹配（忽略大小写）', desc: '忽略大小写正则匹配（Go RE2），适合文件后缀、UA 或关键词变体拦截。', cond: 'RF.RegexMatchIgnoreCase(MF.URL, "\\\\.(js|css)\\\\.map([;?#].*)?$") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'EndsWithAny — 以任意后缀结尾', desc: '字符串是否以列表中任意一个后缀结尾。', cond: 'RF.EndsWithAny(MF.URL, ".php", ".asp", ".jsp") == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'IntInRange / IntIn — 数值判断', desc: 'IntInRange 判断整数是否在区间内；IntIn 判断是否等于列表中任意一个。', cond: 'RF.IntInRange(MF.PORT, 8000, 9000) == true', then: 'RF.Deny();' }),
         mk({ cat: 'function', action: 'deny', title: 'Not / IsEmpty / IsNotEmpty — 逻辑辅助', desc: 'Not 取反；IsEmpty / IsNotEmpty 判断字符串是否为空。', cond: 'RF.IsEmpty(MF.USER_AGENT) == true', then: 'RF.Deny();', effect: '例如拦截没有 User-Agent 的请求' }),
@@ -1536,6 +1668,21 @@ export default {
   color: #333;
 }
 
+.manual-quick-test-btn {
+  margin-left: auto;
+}
+
+.rule-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 16px;
+  padding: 12px 24px;
+  background: #ffffff;
+  border-top: 1px solid #e7e7e7;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+}
+
 .rule-example-code {
   margin: 0;
   padding: 12px;
@@ -1545,6 +1692,35 @@ export default {
   line-height: 1.5;
   white-space: pre;
   overflow-x: auto;
+}
+
+/* 手工代码编排：左右两栏固定排版（左侧 min-width:0 防止长代码把右侧参考栏挤到下方） */
+.manual-rule-layout {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.manual-rule-left {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.manual-rule-right {
+  flex: 0 0 420px;
+  width: 420px;
+}
+
+@media (max-width: 1180px) {
+  .manual-rule-layout {
+    flex-wrap: wrap;
+  }
+  .manual-rule-left,
+  .manual-rule-right {
+    flex: 1 1 100%;
+    width: 100%;
+  }
 }
 
 /* 左右两侧容器高度一致 */
