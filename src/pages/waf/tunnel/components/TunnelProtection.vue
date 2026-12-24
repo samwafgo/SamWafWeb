@@ -146,6 +146,9 @@
                   <label>{{ tr('unknown') }}
                     <t-select v-model="region.unknown" class="action-control" :options="actions" :disabled="!!busy" />
                   </label>
+                  <label>{{ tr('private_ip') }}
+                    <t-select v-model="region.private_ip" class="action-control" :options="actions" :disabled="!!busy" />
+                  </label>
                   <t-tag v-for="family in ['ipv4', 'ipv6']" :key="family" variant="light"
                     :theme="dbTagTheme(family)">
                     {{ dbTagLabel(family) }}
@@ -154,6 +157,7 @@
                 <t-alert v-if="provinceDbWarning" theme="warning" :message="provinceDbWarning" />
                 <t-alert v-if="region.enabled && region.fallback === 'deny'" theme="warning" :message="tr('fallback_warning')" />
                 <t-alert v-if="region.enabled && region.unknown === 'deny'" theme="warning" :message="tr('strict_warning')" />
+                <t-alert v-if="region.enabled && region.private_ip === 'deny'" theme="warning" :message="tr('private_ip_warning')" />
                 <div class="protection-bar">
                   <strong>{{ tr('rules') }}</strong>
                   <t-button variant="outline" size="small" :disabled="!!busy || region.rules.length >= maxRules"
@@ -203,7 +207,7 @@
                   </label>
                   <t-select v-if="previewCountry === 'CN'" v-model="previewProvince" class="province-control"
                     :options="previewCNProvinces" filterable />
-                  <t-input v-else-if="previewCountry !== 'unknown' && !isSpecialRegion(previewCountry)"
+                  <t-input v-else-if="previewCountry !== 'unknown' && previewCountry !== 'private' && !isSpecialRegion(previewCountry)"
                     v-model="previewProvince" class="province-control" clearable
                     :placeholder="tr('preview_province_placeholder')" />
                   <span class="preview-result" aria-live="polite">{{ previewResult }}</span>
@@ -328,7 +332,11 @@ export default {
       ];
     },
     previewCountries() {
-      return [{ value: 'unknown', label: this.tr('unknown_value') }, ...this.countries];
+      return [
+        { value: 'unknown', label: this.tr('unknown_value') },
+        { value: 'private', label: this.tr('private_ip_value') },
+        ...this.countries,
+      ];
     },
     previewCNProvinces() {
       return [
@@ -376,6 +384,9 @@ export default {
     },
     previewResult() {
       if (!this.region.enabled) return this.tr('preview_off');
+      if (this.previewCountry === 'private') {
+        return this.tr(`preview_private_${this.region.private_ip || this.region.unknown}`);
+      }
       if (this.previewCountry === 'unknown') return this.tr(`preview_unknown_${this.region.unknown}`);
       const prov = (this.previewProvince || '').trim();
       for (let i = 0; i < this.region.rules.length; i += 1) {
@@ -461,7 +472,9 @@ export default {
           ...data,
           region: {
             revision: data.region.revision, enabled: data.region.enabled,
-            fallback: data.region.fallback, unknown: data.region.unknown, rules: (data.region.rules || []).map(ruleData),
+            fallback: data.region.fallback, unknown: data.region.unknown,
+            private_ip: data.region.private_ip || data.region.unknown || 'allow',
+            rules: (data.region.rules || []).map(ruleData),
           },
           ddns: { revision: data.ddns.revision, bindings: (data.ddns.bindings || []).map(bindingData) },
         };
