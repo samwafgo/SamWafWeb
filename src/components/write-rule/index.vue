@@ -52,6 +52,7 @@ const STR_METHODS = [
 const RF_FUNCS = [
   // 动作（用在 then 里，必须以分号结尾，grule 语法要求）
   { text: 'Deny();', dispZh: 'Deny()', dispEn: 'Deny()', zh: '动作：命中即拦截(默认)', en: 'Action: block on match (default)' },
+  { text: 'Drop();', dispZh: 'Drop()', dispEn: 'Drop()', zh: '动作：直接断开连接(444，不返回响应；H2/H3 降级 403)', en: 'Action: drop connection immediately (444, no response; H2/H3 falls back to 403)' },
   { text: 'Allow();', dispZh: 'Allow()', dispEn: 'Allow()', zh: '动作：放行(后续检测照常)', en: 'Action: allow (later checks still run)' },
   { text: 'Allow("CC");', dispZh: 'Allow(模块...)', dispEn: 'Allow(modules...)', zh: '动作：放行并跳过指定检测(CC/AI/SQLI...)', en: 'Action: allow and skip given checks' },
   { text: 'AllowAll();', dispZh: 'AllowAll()', dispEn: 'AllowAll()', zh: '动作：放行并跳过后续所有检测', en: 'Action: allow and skip all later checks' },

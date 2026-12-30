@@ -2,7 +2,7 @@ export const RULE = {
   is_manual_rule:"1",
   rule_status: 1,
   rule_content:"",
-  rule_action: "deny", //命中动作 deny(拦截,默认) allow(放行) log(仅记录)
+  rule_action: "deny", //命中动作 deny(拦截,默认) drop(直接断连444) allow(放行) log(仅记录)
   rule_action_skips: [], //放行时跳过的检测模块 如 ["CC","AI"]，["ALL"]表示全部
   rule_base: {
     salience: 10,

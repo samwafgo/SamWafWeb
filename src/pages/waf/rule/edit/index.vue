@@ -565,6 +565,9 @@ export default {
         label: this.$t('page.rule.detail.rule_action_deny'),
         value: 'deny'
       }, {
+        label: this.$t('page.rule.detail.rule_action_drop'),
+        value: 'drop'
+      }, {
         label: this.$t('page.rule.detail.rule_action_allow'),
         value: 'allow'
       }, {
@@ -1190,6 +1193,7 @@ export default {
     //根据界面选择生成 then 块里的动作语句
     genRuleActionStmt() {
       const action = this.formData.rule_action || 'deny'
+      if (action === 'drop') return 'RF.Drop();'
       if (action === 'log') return 'RF.Log();'
       if (action === 'allow') {
         const skips = (this.formData.rule_action_skips || []).map(m => String(m).toUpperCase())
@@ -1422,6 +1426,7 @@ export default {
     },
     ruleActionLabel(action) {
       switch (action) {
+        case 'drop': return this.$t('page.rule.detail.rule_action_drop')
         case 'allow': return this.$t('page.rule.detail.rule_action_allow')
         case 'log': return this.$t('page.rule.detail.rule_action_log')
         case 'ban': return this.$t('page.rule.detail.rule_action_ban')
@@ -1588,6 +1593,7 @@ export default {
       return [
         // ===== 命中动作 =====
         mk({ cat: 'action', action: 'deny', title: '拦截（默认动作，可不写）', desc: '命中规则即阻止请求并返回拦截页。不写任何动作时默认就是拦截。', cond: 'MF.URL.Contains("/wp-admin") == true', then: 'RF.Deny();', effect: '命中的请求被拦截并记入攻击日志' }),
+        mk({ cat: 'action', action: 'drop', title: '直接断开连接（444，不返回响应）', desc: '命中后直接关闭底层 TCP 连接，不返回任何 HTTP 响应头或正文（类似 Nginx 444）。HTTP/2、HTTP/3 协议无法劫持连接时自动降级返回 403 拦截页。', cond: 'MF.URL.Contains("/.env") == true', then: 'RF.Drop();', effect: '命中的请求直接断连，日志记为 444（连接关闭）' }),
         mk({ cat: 'action', action: 'ban', title: '封禁（拦截并临时封禁IP）', desc: '命中拦截当前请求，并将客户端 IP 在当前站点临时封禁指定分钟数（正整数）。已有封禁不续期，封禁在「网站防护 → IP封禁」管理。', cond: 'MF.URL.Contains("/wp-admin") == true', then: 'RF.Ban(10);', effect: '该 IP 在此站点 10 分钟内无法再访问' }),
         mk({ cat: 'action', action: 'allow', title: '放行（后续检测照常）', desc: '命中后不被自定义规则拦截，但 SQLI/XSS/CC 等后续检测仍会执行。', cond: 'RF.IPInCIDR(MF.SRC_IP, "192.168.0.0/16") == true && MF.URL.HasPrefix("/admin") == true', then: 'RF.Allow();', salience: 100, effect: '内网访问后台不被规则拦，但仍受其他防护保护' }),
         mk({ cat: 'action', action: 'allow', title: '放行并跳过指定检测（CC/AI）', desc: '放行的同时跳过 CC、AI 检测。需在系统配置把"规则编排模式"设为"规则优先"才能跳过 CC 等前置检测。', cond: 'RF.IPEquals(MF.SRC_IP, "10.0.0.5") == true', then: 'RF.Allow("CC", "AI");', salience: 100, effect: '监控探针不触发限流和AI检测' }),
