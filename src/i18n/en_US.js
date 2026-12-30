@@ -5390,7 +5390,20 @@ export default {
       tab_system: "System",
       kind_net: "Network",
       kind_ops: "Ops",
-      net_error_tip: "{count} backend communication failures"
+      net_error_tip: "{count} backend communication failures",
+      guard_settings_title: "Protection Notice Settings",
+      guard_settings_tip: "Configure top-bar protection alerts",
+      guard_enable_label: "Show Protection Alerts",
+      guard_enable_desc: "When disabled, protection alerts (rule hits, attacks, IP bans) will not appear in the bell. Blocking, logs, and external alert channels are unaffected; system notices still appear.",
+      guard_exclude_label: "Muted Rules (click presets or enter keywords)",
+      guard_exclude_placeholder: "Comma or newline separated keywords, e.g. IP黑名单,URL黑名单,CC",
+      guard_exclude_desc: "Matching protection events are muted from the bell only; WAF blocking and attack logs remain active.",
+      guard_muted_empty: "Protection bell alerts are muted (blocking & logs still active)",
+      guard_muted_open_btn: "Enable Alerts",
+      guard_settings_save: "Save",
+      guard_settings_back: "Back",
+      guard_settings_saved: "Protection notice settings saved",
+      guard_settings_save_fail: "Failed to save settings"
     },
     gpt: {
       assistant: "AI",

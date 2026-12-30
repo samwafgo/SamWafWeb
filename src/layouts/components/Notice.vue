@@ -9,12 +9,68 @@
     <template #content>
       <div class="header-msg">
         <div class="header-msg-top">
-          <p>{{ $t('page.notice.notice_title') }}</p>
-          <t-button v-if="currentList.length > 0" class="clear-btn" variant="text" theme="primary" @click="setRead('tab')"
+          <t-button
+            class="settings-btn"
+            variant="text"
+            shape="square"
+            size="small"
+            :theme="showSettings ? 'primary' : 'default'"
+            :title="$t('page.notice.guard_settings_tip')"
+            @click="toggleSettings"
+          >
+            <SettingIcon />
+          </t-button>
+          <p>{{ showSettings ? $t('page.notice.guard_settings_title') : $t('page.notice.notice_title') }}</p>
+          <t-button
+            v-if="!showSettings && currentList.length > 0"
+            class="clear-btn"
+            variant="text"
+            theme="primary"
+            @click="setRead('tab')"
             >{{ $t('page.notice.clear') }}</t-button
           >
         </div>
 
+        <!-- 防护通知设置面板（仅影响顶部小铃铛，不影响 WAF 拦截、攻击日志与外部通知渠道） -->
+        <div v-if="showSettings" class="guard-settings-panel narrow-scrollbar">
+          <t-loading :loading="loadingSettings" size="small">
+            <div class="guard-setting-row">
+              <span class="guard-setting-label">{{ $t('page.notice.guard_enable_label') }}</span>
+              <t-switch v-model="guardNoticeEnable" />
+            </div>
+            <p class="guard-setting-desc">{{ $t('page.notice.guard_enable_desc') }}</p>
+
+            <div class="guard-setting-block" :class="{ disabled: !guardNoticeEnable }">
+              <div class="guard-setting-label">{{ $t('page.notice.guard_exclude_label') }}</div>
+              <div class="preset-tags">
+                <t-tag
+                  v-for="rule in presetExcludeRules"
+                  :key="rule"
+                  size="small"
+                  :theme="isRuleExcluded(rule) ? 'primary' : 'default'"
+                  :variant="isRuleExcluded(rule) ? 'light' : 'outline'"
+                  class="preset-tag"
+                  @click="togglePresetRule(rule)"
+                >
+                  {{ rule }}
+                </t-tag>
+              </div>
+              <t-textarea
+                v-model="guardNoticeExcludeRules"
+                :disabled="!guardNoticeEnable"
+                :autosize="{ minRows: 3, maxRows: 4 }"
+                :placeholder="$t('page.notice.guard_exclude_placeholder')"
+              />
+              <p class="guard-setting-desc">{{ $t('page.notice.guard_exclude_desc') }}</p>
+            </div>
+          </t-loading>
+          <div class="guard-settings-footer">
+            <t-button size="small" variant="outline" @click="showSettings = false">{{ $t('page.notice.guard_settings_back') }}</t-button>
+            <t-button size="small" theme="primary" :loading="savingSettings" @click="saveGuardSettings">{{ $t('page.notice.guard_settings_save') }}</t-button>
+          </div>
+        </div>
+
+        <template v-else>
         <!-- 防护告警与系统消息性质完全不同：一个是外面来的攻击，一个是软件自己的事。
              混在一列里，攻击一多就会把连接异常冲走 -->
         <div class="msg-tabs">
@@ -48,7 +104,20 @@
 
         <div v-else class="empty-list">
           <empty-nothing-icon class="empty-icon" />
-          <p>{{ $t('page.notice.empty') }}</p>
+          <p v-if="activeTab === 'guard' && !guardNoticeEnable">
+            {{ $t('page.notice.guard_muted_empty') }}
+          </p>
+          <p v-else>{{ $t('page.notice.empty') }}</p>
+          <t-button
+            v-if="activeTab === 'guard' && !guardNoticeEnable"
+            size="small"
+            variant="text"
+            theme="primary"
+            class="muted-open-btn"
+            @click="openSettings"
+          >
+            {{ $t('page.notice.guard_muted_open_btn') }}
+          </t-button>
         </div>
         <div class="header-msg-bottom">
           <t-button
@@ -60,6 +129,7 @@
             >{{ $t('page.notice.all') }}</t-button
           >
         </div>
+        </template>
       </div>
     </template>
     <t-badge :count="unreadMsg.length" :offset="[15, 21]">
@@ -81,15 +151,17 @@
 <script lang="ts">
 import Vue from 'vue';
 import { mapState, mapGetters } from 'vuex';
-import { MailIcon,NotificationIcon } from 'tdesign-icons-vue';
+import { MailIcon, NotificationIcon, SettingIcon } from 'tdesign-icons-vue';
 
 import EmptyNothingIcon from '@/assets/assets-empty-nothing.svg';
 import { NotificationItem } from '@/interface';
+import { get_detail_by_item_api, edit_system_config_by_item_api } from '@/apis/systemconfig';
 
 export default Vue.extend({
   components: {
     MailIcon,
     NotificationIcon,
+    SettingIcon,
     EmptyNothingIcon
   },
   data() {
@@ -97,6 +169,12 @@ export default Vue.extend({
       isNoticeVisible: false,
       // 为空表示「跟随默认规则」，用户手点过之后才固定下来
       pickedTab: '',
+      showSettings: false,
+      loadingSettings: false,
+      savingSettings: false,
+      guardNoticeEnable: true,
+      guardNoticeExcludeRules: '',
+      presetExcludeRules: ['IP黑名单', 'URL黑名单', 'CC', '爬虫', 'SQL注入', 'XSS', '敏感词', '防盗链'],
     };
   },
   computed: {
@@ -123,11 +201,93 @@ export default Vue.extend({
     onPopupVisibleChange(visible: boolean, context) {
       if (context.trigger === 'trigger-element-click') {
         this.isNoticeVisible = true;
+        this.loadGuardSettings();
         return;
       }
       this.isNoticeVisible = visible;
-      // 关掉面板就把选择交回默认规则，下次打开仍能自动落到有异常的那一侧
-      if (!visible) this.pickedTab = '';
+      if (visible) {
+        this.loadGuardSettings();
+      } else {
+        // 关掉面板就把选择交回默认规则，下次打开仍能自动落到有异常的那一侧
+        this.pickedTab = '';
+        this.showSettings = false;
+      }
+    },
+    toggleSettings() {
+      this.showSettings = !this.showSettings;
+      if (this.showSettings) {
+        this.loadGuardSettings();
+      }
+    },
+    openSettings() {
+      this.showSettings = true;
+      this.loadGuardSettings();
+    },
+    async loadGuardSettings() {
+      this.loadingSettings = true;
+      try {
+        const [enableRes, excludeRes]: any = await Promise.all([
+          get_detail_by_item_api({ item: 'ws_guard_notice_enable' }),
+          get_detail_by_item_api({ item: 'ws_guard_notice_exclude_rules' }),
+        ]);
+        if (enableRes && enableRes.code === 0 && enableRes.data) {
+          this.guardNoticeEnable = String(enableRes.data.value) !== '0';
+        }
+        if (excludeRes && excludeRes.code === 0 && excludeRes.data) {
+          this.guardNoticeExcludeRules = excludeRes.data.value || '';
+        }
+      } catch (e) {
+        // 静默兜底，不阻断铃铛正常使用
+      } finally {
+        this.loadingSettings = false;
+      }
+    },
+    parseExcludeRuleList(): string[] {
+      return (this.guardNoticeExcludeRules || '')
+        .split(/[,，\n\r]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    },
+    isRuleExcluded(rule: string): boolean {
+      const target = rule.toLowerCase();
+      return this.parseExcludeRuleList().some((item) => item.toLowerCase() === target);
+    },
+    togglePresetRule(rule: string) {
+      if (!this.guardNoticeEnable) return;
+      const list = this.parseExcludeRuleList();
+      const target = rule.toLowerCase();
+      const idx = list.findIndex((item) => item.toLowerCase() === target);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+      } else {
+        list.push(rule);
+      }
+      this.guardNoticeExcludeRules = list.join(',');
+    },
+    async saveGuardSettings() {
+      this.savingSettings = true;
+      try {
+        const enableVal = this.guardNoticeEnable ? '1' : '0';
+        const excludeVal = (this.guardNoticeExcludeRules || '').trim();
+        const [res1, res2]: any = await Promise.all([
+          edit_system_config_by_item_api({ item: 'ws_guard_notice_enable', value: enableVal }),
+          edit_system_config_by_item_api({ item: 'ws_guard_notice_exclude_rules', value: excludeVal }),
+        ]);
+        if ((res1 && res1.code !== 0) || (res2 && res2.code !== 0)) {
+          const msg = (res1 && res1.code !== 0 && res1.msg) || (res2 && res2.code !== 0 && res2.msg) || this.$t('page.notice.guard_settings_save_fail');
+          this.$message.error(msg);
+          return;
+        }
+        if (!this.guardNoticeEnable) {
+          this.$store.commit('notification/markCategoryRead', 'guard');
+        }
+        this.$message.success(this.$t('page.notice.guard_settings_saved'));
+        this.showSettings = false;
+      } catch (e) {
+        this.$message.error(this.$t('page.notice.guard_settings_save_fail'));
+      } finally {
+        this.savingSettings = false;
+      }
     },
     goDetail() {
       // 两类消息的归档去处不同：攻击看日志页，系统消息看通知中心
@@ -192,6 +352,72 @@ export default Vue.extend({
       top: 12px;
       right: 24px;
     }
+
+    .settings-btn {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+    }
+  }
+
+  .guard-settings-panel {
+    height: calc(100% - 56px);
+    padding: 16px 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+
+    .guard-setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .guard-setting-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--td-text-color-primary);
+    }
+
+    .guard-setting-desc {
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--td-text-color-secondary);
+      margin: 6px 0 14px;
+    }
+
+    .guard-setting-block {
+      &.disabled {
+        opacity: 0.55;
+      }
+    }
+
+    .preset-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 10px;
+    }
+
+    .preset-tag {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .guard-settings-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--td-component-border);
+    }
+  }
+
+  .muted-open-btn {
+    margin-top: 8px;
   }
 
   &-bottom {
