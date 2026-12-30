@@ -112,6 +112,32 @@
               <t-input-number :style="{ width: '150px' }" v-model="formData.response_time_out" :min="0" />
               <div class="form-item-tips">{{ $t('page.path_rule.response_time_out_tips') }}</div>
             </t-form-item>
+            <t-collapse v-model="addTransportCollapse" class="transport-collapse">
+              <t-collapse-panel value="transport" :header="$t('page.path_rule.transport_section')">
+                <div class="form-item-tips transport-tips">{{ $t('page.path_rule.transport_tips') }}</div>
+                <t-form-item :label="$t('page.host.transport.max_idle_conns')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.max_idle_conns" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.max_idle_conns_per_host')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.max_idle_conns_per_host" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.max_conns_per_host')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.max_conns_per_host" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.idle_conn_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.idle_conn_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.tls_handshake_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.tls_handshake_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.expect_continue_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="addTransport.expect_continue_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+              </t-collapse-panel>
+            </t-collapse>
             <t-form-item :label="$t('page.path_rule.record_access_log')" name="record_access_log">
               <t-radio-group v-model="formData.record_access_log">
                 <t-radio value="0">{{ $t('common.off') }}</t-radio>
@@ -235,6 +261,32 @@
               <t-input-number :style="{ width: '150px' }" v-model="formEditData.response_time_out" :min="0" />
               <div class="form-item-tips">{{ $t('page.path_rule.response_time_out_tips') }}</div>
             </t-form-item>
+            <t-collapse v-model="editTransportCollapse" class="transport-collapse">
+              <t-collapse-panel value="transport" :header="$t('page.path_rule.transport_section')">
+                <div class="form-item-tips transport-tips">{{ $t('page.path_rule.transport_tips') }}</div>
+                <t-form-item :label="$t('page.host.transport.max_idle_conns')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.max_idle_conns" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.max_idle_conns_per_host')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.max_idle_conns_per_host" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.max_conns_per_host')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.max_conns_per_host" :min="0" />
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.idle_conn_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.idle_conn_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.tls_handshake_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.tls_handshake_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+                <t-form-item :label="$t('page.host.transport.expect_continue_timeout')" :labelWidth="170">
+                  <t-input-number :style="{ width: '150px' }" v-model="editTransport.expect_continue_timeout" :min="0" />
+                  <span class="unit-label">{{ $t('page.path_rule.unit_seconds') }}</span>
+                </t-form-item>
+              </t-collapse-panel>
+            </t-collapse>
             <t-form-item :label="$t('page.path_rule.record_access_log')" name="record_access_log">
               <t-radio-group v-model="formEditData.record_access_log">
                 <t-radio value="0">{{ $t('common.off') }}</t-radio>
@@ -328,11 +380,21 @@ const INITIAL_DATA = {
   remote_scheme: 'auto',
   record_access_log: '0',
   response_time_out: '0',
+  transport_json: '',
   static_root: '',
   spa_fallback: '0',
   redirect_url: '',
   redirect_code: '302',
   remarks: '',
+};
+
+const INITIAL_PATH_TRANSPORT = {
+  max_idle_conns: 0,
+  max_idle_conns_per_host: 0,
+  max_conns_per_host: 0,
+  idle_conn_timeout: 0,
+  tls_handshake_timeout: 0,
+  expect_continue_timeout: 0,
 };
 
 export default Vue.extend({
@@ -347,6 +409,10 @@ export default Vue.extend({
       confirmVisible: false,
       formData: { ...INITIAL_DATA },
       formEditData: { ...INITIAL_DATA },
+      addTransport: { ...INITIAL_PATH_TRANSPORT },
+      editTransport: { ...INITIAL_PATH_TRANSPORT },
+      addTransportCollapse: [],
+      editTransportCollapse: [],
       rules: {
         host_code: [{ required: true, message: this.$t('common.placeholder') + this.$t('page.path_rule.host_code'), type: 'error' }],
         rule_name: [{ required: true, message: this.$t('common.placeholder') + this.$t('page.path_rule.rule_name'), type: 'error' }],
@@ -469,6 +535,8 @@ export default Vue.extend({
     handleAdd() {
       this.formData = { ...INITIAL_DATA };
       this.formData.host_code = this.propHostCode || '';
+      this.addTransport = { ...INITIAL_PATH_TRANSPORT };
+      this.addTransportCollapse = [];
       this.addFormVisible = true;
     },
     handleClickEdit(e) {
@@ -481,7 +549,7 @@ export default Vue.extend({
     },
     onSubmit({ firstError }) {
       if (firstError) { this.$message.warning(firstError); return; }
-      const postdata = this.buildPostData(this.formData);
+      const postdata = this.buildPostData(this.formData, this.addTransport);
       wafPathRuleAddApi(postdata)
         .then((res) => {
           if (res.code === 0) {
@@ -497,7 +565,7 @@ export default Vue.extend({
     },
     onSubmitEdit({ firstError }) {
       if (firstError) { this.$message.warning(firstError); return; }
-      const postdata = this.buildPostData(this.formEditData);
+      const postdata = this.buildPostData(this.formEditData, this.editTransport);
       wafPathRuleEditApi(postdata)
         .then((res) => {
           if (res.code === 0) {
@@ -510,7 +578,7 @@ export default Vue.extend({
         })
         .catch((e) => console.log(e));
     },
-    buildPostData(src) {
+    buildPostData(src, transportCfg) {
       const d = { ...src };
       d['match_type']   = Number(d['match_type']);
       d['priority']     = Number(d['priority']);
@@ -521,7 +589,37 @@ export default Vue.extend({
       d['redirect_code']= Number(d['redirect_code']);
       d['record_access_log'] = Number(d['record_access_log']);
       d['response_time_out'] = Number(d['response_time_out']);
+      if (d['target_type'] === 1 && transportCfg) {
+        const clean = {
+          max_idle_conns: Math.max(0, parseInt(transportCfg.max_idle_conns, 10) || 0),
+          max_idle_conns_per_host: Math.max(0, parseInt(transportCfg.max_idle_conns_per_host, 10) || 0),
+          max_conns_per_host: Math.max(0, parseInt(transportCfg.max_conns_per_host, 10) || 0),
+          idle_conn_timeout: Math.max(0, parseInt(transportCfg.idle_conn_timeout, 10) || 0),
+          tls_handshake_timeout: Math.max(0, parseInt(transportCfg.tls_handshake_timeout, 10) || 0),
+          expect_continue_timeout: Math.max(0, parseInt(transportCfg.expect_continue_timeout, 10) || 0),
+        };
+        const hasCustom = Object.values(clean).some((v) => v > 0);
+        d['transport_json'] = hasCustom ? JSON.stringify(clean) : '';
+      } else {
+        d['transport_json'] = '';
+      }
       return d;
+    },
+    parsePathTransport(raw) {
+      const res = { ...INITIAL_PATH_TRANSPORT };
+      if (!raw) return res;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          Object.keys(INITIAL_PATH_TRANSPORT).forEach((k) => {
+            const v = parseInt(parsed[k], 10);
+            res[k] = Number.isFinite(v) && v > 0 ? v : 0;
+          });
+        }
+      } catch (e) {
+        console.error('解析路径规则 transport_json 失败', e);
+      }
+      return res;
     },
     // 实时预览：根据表单拼出「客户端请求」与「实际转发到」两行示例，纯前端展示转发效果
     buildPreview(form) {
@@ -577,6 +675,9 @@ export default Vue.extend({
             // 存量规则 remote_scheme 为空串，归一为 auto（跟随客户端）
             if (!d['remote_scheme']) d['remote_scheme'] = 'auto';
             this.formEditData = { ...INITIAL_DATA, ...d };
+            this.editTransport = this.parsePathTransport(d['transport_json']);
+            const hasCustom = Object.values(this.editTransport).some((v) => v > 0);
+            this.editTransportCollapse = hasCustom ? ['transport'] : [];
           }
         })
         .catch((e) => console.log(e));
@@ -602,5 +703,18 @@ export default Vue.extend({
   font-size: 12px;
   margin-top: 4px;
   line-height: 1.5;
+}
+
+.transport-collapse {
+  margin: 0 0 16px 0;
+}
+
+.transport-tips {
+  margin: 0 0 12px 0;
+}
+
+.unit-label {
+  margin-left: 8px;
+  color: #666;
 }
 </style>
