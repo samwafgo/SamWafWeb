@@ -20,11 +20,25 @@
           >
             {{ $t('page.rule.button_clear_all') }}
           </t-button>
+          <t-button
+            theme="success"
+            variant="outline"
+            :disabled="selectedRowKeys.length === 0"
+            :loading="batchSafeBotLoading"
+            @click="handleBatchEnableSafeBot"
+          >
+            {{ $t('page.rule.safe_bot.btn_batch_enable') }}
+          </t-button>
         </div>
-        <t-button theme="primary" variant="outline" class="chain-mode-btn" @click="openChainMode">
-          <template #icon><swap-icon /></template>
-          {{ $t('page.rule.chain_mode.entry') }}
-        </t-button>
+        <div class="right-operation-container" style="display: flex; gap: 8px; align-items: center;">
+          <t-button theme="default" variant="outline" @click="goToBotPack">
+            {{ $t('page.rule.safe_bot.btn_bot_pack') }} ↗
+          </t-button>
+          <t-button theme="primary" variant="outline" class="chain-mode-btn" @click="openChainMode">
+            <template #icon><swap-icon /></template>
+            {{ $t('page.rule.chain_mode.entry') }}
+          </t-button>
+        </div>
       </div>
 
       <!-- 筛选区：单独一行 -->
@@ -54,6 +68,34 @@
       </div>
 
       <help-block :summary="$t('page.rule.alert_message')" doc="guide/Rule" />
+      <t-alert
+        v-if="unprotectedGeoCount > 0"
+        theme="info"
+        close
+        style="margin-bottom: 12px;"
+      >
+        <template #message>
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; width: 100%;">
+            <span>
+              {{ $t('page.rule.safe_bot.banner_msg_prefix') }}
+              <strong>{{ unprotectedGeoCount }}</strong>
+              {{ $t('page.rule.safe_bot.banner_msg_suffix') }}
+              <t-link theme="primary" hover="color" style="margin-left: 8px;" @click="goToBotPack">
+                {{ $t('page.rule.safe_bot.banner_link_bot_pack') }} ↗
+              </t-link>
+            </span>
+            <t-button
+              size="small"
+              theme="primary"
+              variant="outline"
+              :loading="enableAllGeoLoading"
+              @click="enableAllGeoVisible = true"
+            >
+              {{ $t('page.rule.safe_bot.banner_btn_enable_all') }}
+            </t-button>
+          </div>
+        </template>
+      </t-alert>
       <div class="table-container">
         <t-table
           :columns="columns"
@@ -71,12 +113,59 @@
           :headerAffixedTop="true"
           :headerAffixProps="{ offsetTop: offsetTop, container: getContainer }"
         ><template #host_code="{ row }">
-            <span> {{host_dic[row.host_code]}}</span>
+            <span>{{ host_dic[row.host_code] }}</span>
+          </template>
+          <template #rule_name="{ row }">
+            <div class="rule-name-cell">
+              <div class="rule-name-main">
+                <t-tag
+                  :theme="ruleActionTagTheme(row)"
+                  variant="light"
+                  size="small"
+                  class="rule-action-tag"
+                >
+                  {{ ruleActionTagLabel(row) }}
+                </t-tag>
+                <span class="rule-name-text" :title="row.rule_name">{{ row.rule_name }}</span>
+                <t-tag v-if="row.is_geo_rule === 1" theme="primary" variant="light" size="small" class="rule-geo-tag">
+                  {{ $t('page.rule.safe_bot.tag_geo_badge') }}
+                </t-tag>
+              </div>
+              <div class="rule-name-sub">
+                <t-tooltip :content="$t('page.rule.safe_bot.copy_code_tip') + ': ' + row.rule_code">
+                  <span class="rule-code-chip" @click.stop="copyRuleCode(row.rule_code)">
+                    {{ shortRuleCode(row.rule_code) }}
+                  </span>
+                </t-tooltip>
+                <span class="rule-ver-chip">· v{{ row.rule_version || 1 }}</span>
+              </div>
+            </div>
+          </template>
+          <template #exempt_safe_bot="{ row }">
+            <div v-if="isBlockActionRow(row)" style="display: inline-flex; align-items: center; gap: 6px;">
+              <t-switch
+                size="small"
+                :value="row.exempt_safe_bot === 1"
+                @change="toggleRowExemptSafeBot($event, row)"
+              />
+              <t-tag v-if="row.exempt_safe_bot === 1" theme="success" variant="light" size="small">
+                {{ $t('page.rule.safe_bot.tag_on') }}
+              </t-tag>
+              <t-tag v-else theme="default" variant="light" size="small">
+                {{ $t('page.rule.safe_bot.tag_off') }}
+              </t-tag>
+            </div>
+            <span v-else style="color: #999;">{{ $t('page.rule.safe_bot.non_block_na') }}</span>
           </template>
           <template #rule_status="{ row }">
             <t-switch size="small" v-model="row.rule_status === 1" :label="[$t('page.rule.rule_on'), $t('page.rule.rule_off')]"
                       @change="changeRuleStatus($event, row)">
             </t-switch>
+          </template>
+          <template #update_time="{ row }">
+            <t-tooltip :content="$t('common.create_time') + ': ' + (row.create_time || '-') + ' | ' + $t('common.update_time') + ': ' + (row.update_time || '-')">
+              <span>{{ row.update_time || row.create_time }}</span>
+            </t-tooltip>
           </template>
 
           <template #op="slotProps">
@@ -119,6 +208,18 @@
       </div>
     </t-dialog>
 
+    <t-dialog
+      :header="$t('page.rule.safe_bot.confirm_enable_all_title')"
+      :visible.sync="enableAllGeoVisible"
+      :confirm-btn="{ loading: enableAllGeoLoading }"
+      @confirm="onConfirmEnableAllGeoSafeBot"
+      @cancel="enableAllGeoVisible = false"
+    >
+      <div slot="body">
+        {{ $t('page.rule.safe_bot.confirm_enable_all_body') }}
+      </div>
+    </t-dialog>
+
     <!-- 规则编排模式设置(rule_chain_mode) -->
     <t-dialog
       :header="$t('page.rule.chain_mode.title')"
@@ -150,7 +251,7 @@ import Vue from 'vue';
 import { SearchIcon, SwapIcon } from 'tdesign-icons-vue';
 import Trend from '@/components/trend/index.vue';
 import { prefix } from '@/config/global';
-import { wafRuleListApi,wafRuleDelApi,wafRuleBatchDelApi,wafRuleDelAllApi,changeRuleStatus } from '@/apis/rules';
+import { wafRuleListApi, wafRuleDelApi, wafRuleBatchDelApi, wafRuleDelAllApi, changeRuleStatus, wafRuleBatchExemptSafeBotApi, wafRuleEnableAllGeoExemptSafeBotApi, wafRuleUnprotectedGeoCountApi } from '@/apis/rules';
 import { get_detail_by_item_api, edit_system_config_by_item_api } from '@/apis/systemconfig';
 import { allhost } from '@/apis/host';
 import { RULE_STATUS,CONTRACT_STATUS, CONTRACT_STATUS_OPTIONS, CONTRACT_TYPES, CONTRACT_PAYMENT_TYPES } from '@/constants';
@@ -197,51 +298,43 @@ export default Vue.extend({
       selectedRowKeys: [],
       value: 'first',
       columns: [
-        { colKey: 'row-select', type: 'multiple', width: 64, fixed: 'left' },
-          {
-            title: this.$t('page.rule.label_website'),
-            align: 'left',
-            width: 200,
-            ellipsis: true,
-            colKey: 'host_code',
-          },
+        { colKey: 'row-select', type: 'multiple', width: 48, fixed: 'left' },
         {
-          title: this.$t('page.rule.label_rule_name'),
+          title: this.$t('page.rule.label_website'),
           align: 'left',
-          width: 200,
+          width: 155,
           ellipsis: true,
-          colKey: 'rule_name',
+          colKey: 'host_code',
         },
         {
-          title: this.$t('page.rule.label_rule_code'),
+          title: this.$t('page.rule.safe_bot.col_rule_name_code'),
           align: 'left',
-          width: 200,
-          ellipsis: true,
-          colKey: 'rule_code',
+          minWidth: 260,
+          colKey: 'rule_name',
         },
         {
           title: this.$t('page.rule.label_rule_salience'),
           align: 'left',
-          width: 90,
+          width: 72,
           colKey: 'salience',
         },
-        { title: this.$t('page.rule.label_rule_version'), colKey: 'rule_version', width: 70, cell: { col: 'version' } },
-        { title: this.$t('page.rule.label_rule_status'), colKey: 'rule_status', width: 70, cell: { col: 'rule_status' } },
+        {
+          title: this.$t('page.rule.safe_bot.col_title'),
+          align: 'left',
+          width: 126,
+          colKey: 'exempt_safe_bot',
+        },
+        { title: this.$t('page.rule.label_rule_status'), colKey: 'rule_status', width: 76, cell: { col: 'rule_status' } },
         {
           title: this.$t('common.update_time'),
-          width: 200,
+          width: 152,
           ellipsis: true,
           colKey: 'update_time',
         },
         {
-          title: this.$t('common.create_time'),
-          width: 200,
-          ellipsis: true,
-          colKey: 'create_time',
-        },
-        {
           align: 'left',
-          width: 200,
+          width: 100,
+          fixed: 'right',
           colKey: 'op',
           title: this.$t('common.op'),
         },
@@ -265,7 +358,12 @@ export default Vue.extend({
       confirmVisible: false,
       deleteIdx: -1,
       //主机字典
-      host_dic:{}
+      host_dic:{},
+      // 存量未保护地区拦截规则数量与一键/批量操作状态
+      unprotectedGeoCount: 0,
+      enableAllGeoVisible: false,
+      enableAllGeoLoading: false,
+      batchSafeBotLoading: false,
     };
   },
   computed: {
@@ -379,6 +477,136 @@ export default Vue.extend({
           this.dataLoading = false;
         });
       this.dataLoading = true;
+      this.loadUnprotectedGeoCount();
+    },
+    isBlockActionRow(row) {
+      const act = (row && row.rule_action) || 'deny';
+      return act === 'deny' || act === 'ban' || act === 'drop';
+    },
+    ruleActionTagTheme(row) {
+      const act = (row && row.rule_action) || 'deny';
+      if (act === 'allow') return 'success';
+      if (act === 'log') return 'default';
+      return 'danger';
+    },
+    ruleActionTagLabel(row) {
+      const act = (row && row.rule_action) || 'deny';
+      const map = {
+        deny: this.$t('page.rule.safe_bot.act_deny'),
+        ban: this.$t('page.rule.safe_bot.act_ban'),
+        drop: this.$t('page.rule.safe_bot.act_drop'),
+        allow: this.$t('page.rule.safe_bot.act_allow'),
+        log: this.$t('page.rule.safe_bot.act_log'),
+      };
+      return map[act] || map.deny;
+    },
+    shortRuleCode(code) {
+      if (!code) return '-';
+      const s = String(code);
+      return s.length > 10 ? `${s.slice(0, 8)}…` : s;
+    },
+    copyRuleCode(code) {
+      if (!code) return;
+      const done = () => this.$message.success(this.$t('page.rule.safe_bot.copy_code_ok'));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(() => this.fallbackCopyText(code, done));
+      } else {
+        this.fallbackCopyText(code, done);
+      }
+    },
+    fallbackCopyText(text, onDone) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        onDone();
+      } catch (e) {
+        console.log(e);
+      }
+    },
+    goToBotPack() {
+      this.$router.push({ name: 'WafBotPack' });
+    },
+    loadUnprotectedGeoCount() {
+      wafRuleUnprotectedGeoCountApi({ host_code: this.searchformData.host_code || '' })
+        .then((res) => {
+          if (res && res.code === 0 && res.data) {
+            this.unprotectedGeoCount = Number(res.data.count || 0);
+          }
+        })
+        .catch((e) => { console.log(e); });
+    },
+    toggleRowExemptSafeBot(val, row) {
+      const prev = row.exempt_safe_bot === 1 ? 1 : 0;
+      const next = val ? 1 : 0;
+      this.$set(row, 'exempt_safe_bot', next);
+      wafRuleBatchExemptSafeBotApi({
+        codes: [row.rule_code],
+        exempt_safe_bot: next,
+      })
+        .then((res) => {
+          if (res && res.code === 0) {
+            this.$message.success(this.$t('page.rule.safe_bot.toggle_success'));
+            this.loadUnprotectedGeoCount();
+          } else {
+            this.$set(row, 'exempt_safe_bot', prev);
+            this.$message.warning((res && res.msg) || this.$t('common.operation_failed'));
+          }
+        })
+        .catch((e) => {
+          console.log(e);
+          this.$set(row, 'exempt_safe_bot', prev);
+          this.$message.error(this.$t('common.operation_failed'));
+        });
+    },
+    handleBatchEnableSafeBot() {
+      if (!this.selectedRowKeys || this.selectedRowKeys.length === 0) return;
+      this.batchSafeBotLoading = true;
+      wafRuleBatchExemptSafeBotApi({
+        codes: this.selectedRowKeys,
+        exempt_safe_bot: 1,
+      })
+        .then((res) => {
+          if (res && res.code === 0) {
+            this.$message.success(res.msg || this.$t('page.rule.safe_bot.batch_success'));
+            this.selectedRowKeys = [];
+            this.getList('');
+          } else {
+            this.$message.warning((res && res.msg) || this.$t('common.operation_failed'));
+          }
+        })
+        .catch((e) => {
+          console.log(e);
+          this.$message.error(this.$t('common.operation_failed'));
+        })
+        .finally(() => {
+          this.batchSafeBotLoading = false;
+        });
+    },
+    onConfirmEnableAllGeoSafeBot() {
+      this.enableAllGeoLoading = true;
+      wafRuleEnableAllGeoExemptSafeBotApi({ host_code: this.searchformData.host_code || '' })
+        .then((res) => {
+          if (res && res.code === 0) {
+            this.$message.success(res.msg || this.$t('page.rule.safe_bot.enable_all_success'));
+            this.enableAllGeoVisible = false;
+            this.getList('');
+          } else {
+            this.$message.warning((res && res.msg) || this.$t('common.operation_failed'));
+          }
+        })
+        .catch((e) => {
+          console.log(e);
+          this.$message.error(this.$t('common.operation_failed'));
+        })
+        .finally(() => {
+          this.enableAllGeoLoading = false;
+        });
     },
     getContainer() {
       return document.querySelector('.tdesign-starter-layout');
@@ -666,5 +894,45 @@ export default Vue.extend({
   margin-top: 6px;
   padding-left: 24px;
   line-height: 1.6;
+}
+
+.rule-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rule-name-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rule-action-tag,
+.rule-geo-tag {
+  flex-shrink: 0;
+}
+.rule-name-text {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rule-name-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--td-text-color-secondary, rgba(0, 0, 0, 0.5));
+  font-family: Consolas, Menlo, monospace;
+}
+.rule-code-chip {
+  cursor: pointer;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+.rule-code-chip:hover {
+  background: var(--td-brand-color-1, #f2f3ff);
+  color: var(--td-brand-color, #0052d9);
 }
 </style>

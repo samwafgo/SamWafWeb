@@ -106,3 +106,27 @@ export function wafRuleQuickAllowFieldApi(params) {
     data: params
   })
 }
+// 单条或批量设置规则的「自动放行已验证安全蜘蛛」开关
+export function wafRuleBatchExemptSafeBotApi(params) {
+  return request({
+    url: '/wafhost/rule/exempt-safe-bot',
+    method: 'post',
+    data: params
+  })
+}
+// 一键为存量地区拦截规则开启「自动放行已验证安全蜘蛛」
+export function wafRuleEnableAllGeoExemptSafeBotApi(params) {
+  return request({
+    url: '/wafhost/rule/exempt-safe-bot-geo-all',
+    method: 'post',
+    data: params
+  })
+}
+// 获取未开启安全蜘蛛保护的存量地区拦截规则数量
+export function wafRuleUnprotectedGeoCountApi(params) {
+  return request({
+    url: '/wafhost/rule/unprotected-geo-count',
+    method: 'get',
+    params: params
+  })
+}
