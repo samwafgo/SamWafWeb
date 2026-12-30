@@ -438,9 +438,9 @@ export default {
       qps_label: "QPS",
       log_qps_label: "Log QPS",
       queue_label: "Queue",
-      response_time_trend: "Response Time Trend",
-      avg_response_time: "Average Response Time",
-      response_time_label: "Response Time(ms)",
+      response_time_trend: "Admin Heartbeat Latency Trend",
+      avg_response_time: "Admin Heartbeat Latency",
+      response_time_label: "Heartbeat Latency(ms)",
       response_status_success: "Success",
       response_status_error: "Error"
     }

@@ -172,7 +172,8 @@ export default {
     },
     
     startHeartbeatMonitoring() {
-      // 启动定时心跳监控
+      // 启动前先清理旧定时器，防止重复叠加
+      this.stopHeartbeatMonitoring();
       this.heartbeatInterval = setInterval(() => {
         this.sendHeartbeat();
       }, this.heartbeatIntervalTime);
@@ -187,6 +188,11 @@ export default {
     },
     
     async sendHeartbeat() {
+      // 在途防重入：上一条心跳尚未返回时不叠发新请求
+      if (this.heartbeatInFlight) {
+        return;
+      }
+      this.heartbeatInFlight = true;
       const startTime = Date.now();
       try {
         // 使用导入的heartbeat_api函数发送心跳请求
@@ -194,11 +200,11 @@ export default {
         const endTime = Date.now();
         const responseTime = endTime - startTime;
         
-        // 记录响应时间数据
+        // 记录响应时间数据（SamWaf 接口成功码为 0）
         const responseTimeData = {
           timestamp: endTime,
           responseTime: responseTime,
-          status: response.code === 200 ? 'success' : 'error'
+          status: response && response.code === 0 ? 'success' : 'error'
         };
         
         // 存储到store
@@ -219,6 +225,8 @@ export default {
         this.$store.commit('stats/addResponseTimeData', responseTimeData);
         
         console.error('心跳请求失败:', error);
+      } finally {
+        this.heartbeatInFlight = false;
       }
     },
     
@@ -314,6 +322,7 @@ export default {
       maxMessages: 100, // 最多保留100条消息
       heartbeatInterval: null, // 心跳定时器
       heartbeatIntervalTime: 10000, // 心跳间隔10秒
+      heartbeatInFlight: false, // 心跳在途防重入标记
       lastUpdateTime: '--' // 最新数据更新时间
     };
   },
@@ -467,6 +476,14 @@ export default {
     
     // 启动心跳监控
     this.startHeartbeatMonitoring();
+  },
+  activated() {
+    // 页面在 <keep-alive> 下重新激活时恢复心跳监控
+    this.startHeartbeatMonitoring();
+  },
+  deactivated() {
+    // 切换离开本页时停止心跳监控，避免后台持续轮询占用 HTTP/1.1 并发槽
+    this.stopHeartbeatMonitoring();
   },
   beforeDestroy() {
     if (this.qpsChart) {

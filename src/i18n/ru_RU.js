@@ -434,9 +434,9 @@ export default {
       qps_label: "QPS",
       log_qps_label: "QPS журнала",
       queue_label: "Очередь",
-      response_time_trend: "Динамика времени ответа",
-      avg_response_time: "Среднее время ответа",
-      response_time_label: "Время ответа (мс)",
+      response_time_trend: "Динамика задержки heartbeat панели",
+      avg_response_time: "Средняя задержка heartbeat панели",
+      response_time_label: "Задержка heartbeat (мс)",
       response_status_success: "Успешно",
       response_status_error: "Ошибка"
     }
