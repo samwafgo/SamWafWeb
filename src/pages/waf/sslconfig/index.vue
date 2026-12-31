@@ -29,6 +29,10 @@
             <span> {{ row.domain }}</span>
           </template>
 
+          <template #expiration_info="{ row }">
+            <span>{{ sslText(row) }}</span>
+          </template>
+
           <template #op="slotProps">
             <a class="t-button-link" @click="handleClickEdit(slotProps)">{{ $t('common.edit') }}</a>
             <a class="t-button-link" @click="handleClickDelete(slotProps)">{{ $t('common.delete') }}</a>
@@ -67,7 +71,7 @@
       <div slot="body">
         <t-form :data="formEditData" ref="form" :rules="rules" @submit="onSubmitEdit" :labelWidth="220">
           <t-form-item :label="$t('page.ssl.label_valid_to')" name="valid_to">
-            <span>{{formEditData.valid_to}} ({{formEditData.expiration_info}})</span>
+            <span>{{formEditData.valid_to}} ({{ sslText(formEditData) }})</span>
           </t-form-item>
           <t-form-item :label="$t('page.ssl.label_bind_hosts')" name="bind_hosts" v-if="formEditData.bind_hosts && formEditData.bind_hosts.length > 0">
             <div>
@@ -163,6 +167,7 @@ import {
 import {
   sslConfigListApi, sslConfigDelApi, sslConfigEditApi, sslConfigAddApi, sslConfigDetailApi
 } from '@/apis/sslconfig';
+import { formatSslExpiration } from '@/utils/wafLabels';
 
 const INITIAL_DATA = {
   cert_content: '',
@@ -312,6 +317,9 @@ export default Vue.extend({
     this.getList("")
   },
   methods: {
+    sslText(row: Record<string, any>) {
+      return formatSslExpiration({ ...row, ssl_expiration_info: row.expiration_info ?? '' });
+    },
     rehandlePageChange(curr, pageInfo) {
       this.pagination.current = curr.current
       if (this.pagination.pageSize != curr.pageSize) {

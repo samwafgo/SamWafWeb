@@ -23,6 +23,12 @@
                  :pagination="pagination" :selected-row-keys="selectedRowKeys" :loading="dataLoading"
                  @page-change="rehandlePageChange" @change="rehandleChange" @select-change="rehandleSelectChange"
                  :headerAffixedTop="true" :headerAffixProps="{ offsetTop: offsetTop, container: getContainer }">
+          <template #task_name="{ row }">
+            <span>{{ taskName(row) }}</span>
+          </template>
+          <template #task_method="{ row }">
+            <span>{{ taskMethodName(row.task_method) }}</span>
+          </template>
           <template #task_unit="{ row }">
             <p>
               {{
@@ -204,6 +210,30 @@ const INITIAL_DATA = {
   task_at:'',
   task_method:'',
   task_days_of_the_week:'',
+};
+// 后端默认任务名（中文）→ 方法键；只翻译仍是默认名的行，用户改名后保持原样
+const zhTaskDefaults = {
+  '每1秒执行qps清空': 'task_runtime_qps_clean',
+  '每1秒重置QPS数据': 'task_host_qps_clean',
+  '每天凌晨3点进行数据归档操作': 'task_share_db',
+  '每天10s进行一次统计': 'task_counter',
+  '每1分钟进行一次延迟信息提取': 'task_delay_info',
+  '每1分钟进行一次配置更新': 'task_load_config',
+  '每1小时进行一次微信提取accesstoken': 'task_reflush_wechat_access_token',
+  '每天早5点删除历史信息': 'task_delete_history_info',
+  '每天30分钟删除历史下载文件': 'task_delete_history_download_file',
+  '每天02:13进行SSL证书申请': 'task_ssl_order_renew',
+  '每天03:00进行查询SSL绑定路径自动加载最新证书': 'task_ssl_path_load',
+  '每天05:00进行批量任务': 'task_batch',
+  '每天06:00进行批量SSL过期检测': 'task_ssl_expire_check',
+  '每天早8晚8进行通知(需要开启通知)': 'task_notice',
+  '每30s进行健康度检测': 'task_health',
+  '每5分钟进行CCWindows旧信息清除': 'task_clear_cc_windows',
+  '每周六晚上23:00进行web文件缓存清除': 'task_clear_webcache',
+  '每天01:00进行GC回收': 'task_gc',
+  '每10s推送系统统计数据': 'task_stats_push',
+  '每天凌晨01:20进行数据库监控': 'task_db_monitor',
+  '每5分钟进行防火墙IP封禁规则清理': 'task_firewall_clean_expired',
 };
 export default Vue.extend({
   name: 'TaskBase',
@@ -735,11 +765,22 @@ export default Vue.extend({
         })
         .finally(() => {});
     },
+    taskMethodName(method: string) {
+      const key = method ? `fe.task.names.${method}` : '';
+      return key && this.$te(key) ? this.$t(key) : method || '-';
+    },
+    taskName(row: any) {
+      const raw = String(row.task_name || '');
+      const method = (zhTaskDefaults as any)[raw] || '';
+      if (method) return this.taskMethodName(method);
+      if (!raw) return row.task_method ? this.taskMethodName(row.task_method) : '-';
+      return raw;
+    },
     // 查看任务日志
     handleViewLog(e) {
       const { task_method, task_name } = e.row;
       this.logCurrentTaskMethod = task_method;
-      this.logCurrentTaskName = task_name || task_method;
+      this.logCurrentTaskName = task_name ? this.taskName(e.row) : this.taskMethodName(task_method);
       this.logContent = '';
       this.logFilePath = '';
       this.logOffset = 0;

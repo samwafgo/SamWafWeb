@@ -1592,7 +1592,7 @@
               that.hostDefenseData.owaspset = getOrDefault(defenseData, "owaspset", "0");
               that.hostDefenseData.ai = getOrDefault(defenseData, "ai", "0");
             } catch (e) {
-              console.error("解析defense_json失败", e);
+              console.error("Failed to parse defense_json", e);
             }
           }
 
@@ -1613,7 +1613,7 @@
                 that.healthyConfigData = { ...INITIAL_HEALTHY };
               }
             } catch (e) {
-              console.error("解析healthy_json失败", e);
+              console.error("Failed to parse healthy_json", e);
               this.healthyConfigData = { ...INITIAL_HEALTHY };
             }
           } else {
@@ -1642,11 +1642,13 @@
                     expiresMs: 600000,
                     infoTitle: {
                       zh: "验证码验证",
-                      en: "Captcha Verification"
+                      en: "Captcha Verification",
+                      ru: "Проверка безопасности"
                     },
                     infoText: {
                       zh: "请完成以下验证以继续访问",
-                      en: "Please complete the following verification to continue"
+                      en: "Please complete the following verification to continue",
+                      ru: "Пожалуйста, пройдите проверку, чтобы продолжить"
                     }
                   } 
                 }else{
@@ -1659,21 +1661,27 @@
                   if (!that.captchaConfigData.cap_js_config.infoTitle) {
                     that.captchaConfigData.cap_js_config.infoTitle = {
                       zh: "验证码验证",
-                      en: "Captcha Verification"
+                      en: "Captcha Verification",
+                      ru: "Проверка безопасности"
                     };
+                  } else if (that.captchaConfigData.cap_js_config.infoTitle.ru === undefined || that.captchaConfigData.cap_js_config.infoTitle.ru === null) {
+                    that.captchaConfigData.cap_js_config.infoTitle.ru = '';
                   }
                   if (!that.captchaConfigData.cap_js_config.infoText) {
                     that.captchaConfigData.cap_js_config.infoText = {
                       zh: "请完成以下验证以继续访问",
-                      en: "Please complete the following verification to continue"
+                      en: "Please complete the following verification to continue",
+                      ru: "Пожалуйста, пройдите проверку, чтобы продолжить"
                     };
+                  } else if (that.captchaConfigData.cap_js_config.infoText.ru === undefined || that.captchaConfigData.cap_js_config.infoText.ru === null) {
+                    that.captchaConfigData.cap_js_config.infoText.ru = '';
                   }
                 }
               } else {
                 that.captchaConfigData = { ...INITIAL_ANTILEECH };
               }
             } catch (e) {
-              console.error("解析captcha_json失败", e);
+              console.error("Failed to parse captcha_json", e);
               this.captchaConfigData = { ...INITIAL_ANTILEECH };
             }
           } else {
@@ -1702,7 +1710,7 @@
                 that.transportConfigData = { ...INITIAL_TRANSPORT };
               }
             } catch (e) {
-              console.error("解析transport_json失败", e);
+              console.error("Failed to parse transport_json", e);
               this.transportConfigData = { ...INITIAL_TRANSPORT };
             }
           } else {
@@ -1728,7 +1736,7 @@
                 that.customHeadersConfigData = { ...INITIAL_CUSTOM_HEADERS };
               }
             } catch (e) {
-              console.error("解析custom_headers_json失败", e);
+              console.error("Failed to parse custom_headers_json", e);
               this.customHeadersConfigData = { ...INITIAL_CUSTOM_HEADERS };
             }
           } else {
@@ -1754,7 +1762,7 @@
                 this.customResponseHeadersConfigData = {
                   is_enable_custom_headers: isEnable,
                   rules: [{
-                    rule_name: '全局默认',
+                    rule_name: this.$t('fe.ui.custom_headers.default_rule_name'),
                     match_type: 'global',
                     match_value: '',
                     merge_mode: 'merge',
@@ -1766,7 +1774,7 @@
                 this.customResponseHeadersConfigData = { is_enable_custom_headers: isEnable, rules: [] };
               }
             } catch (e) {
-              console.error("解析custom_response_headers_json失败", e);
+              console.error("Failed to parse custom_response_headers_json", e);
               this.customResponseHeadersConfigData = { ...INITIAL_CUSTOM_RESPONSE_HEADERS };
             }
           } else {
@@ -1860,7 +1868,7 @@
                 that.responseCompressConfigData = { ...INITIAL_RESPONSE_COMPRESS };
               }
             } catch (e) {
-              console.error('解析response_compress_json失败', e);
+              console.error('Failed to parse response_compress_json', e);
               this.responseCompressConfigData = { ...INITIAL_RESPONSE_COMPRESS };
             }
           } else {
@@ -1879,7 +1887,7 @@
                 exclude_cookies: cs.exclude_cookies != null ? cs.exclude_cookies : '',
               };
             } catch (e) {
-              console.error('解析cookie_security_json失败', e);
+              console.error('Failed to parse cookie_security_json', e);
               this.cookieSecurityConfigData = { ...INITIAL_COOKIE_SECURITY };
             }
           } else {
@@ -1900,7 +1908,7 @@
                 exclude_paths: cf.exclude_paths != null ? cf.exclude_paths : '',
               };
             } catch (e) {
-              console.error('解析csrf_json失败', e);
+              console.error('Failed to parse csrf_json', e);
               this.csrfConfigData = { ...INITIAL_CSRF, protect_methods: [...INITIAL_CSRF.protect_methods] };
             }
           } else {
@@ -1925,7 +1933,7 @@
                 cors_max_age: ac.cors_max_age != null ? ac.cors_max_age : 0,
               };
             } catch (e) {
-              console.error('解析access_json失败', e);
+              console.error('Failed to parse access_json', e);
               this.accessConfigData = { ...INITIAL_ACCESS };
             }
           } else {
@@ -1942,7 +1950,7 @@
                 max_size_kb: tp.max_size_kb !== undefined ? tp.max_size_kb : 1024,
               };
             } catch (e) {
-              console.error('解析tamper_json失败', e);
+              console.error('Failed to parse tamper_json', e);
               this.tamperConfigData = { ...INITIAL_TAMPER };
             }
           } else {
@@ -1966,7 +1974,7 @@
                 exclude_paths: up.exclude_paths || '',
               };
             } catch (e) {
-              console.error('解析upload_security_json失败', e);
+              console.error('Failed to parse upload_security_json', e);
               this.uploadSecurityConfigData = { ...INITIAL_UPLOAD_SECURITY };
             }
           } else {
@@ -2363,7 +2371,7 @@
             this.httpsRedirectConfig.enable_https_redirect = res.data.value || '0';
           }
         } catch (e) {
-          console.log('获取HTTPS重定向配置失败:', e);
+          console.log('Failed to load HTTPS redirect config:', e);
         }
       },
       // 启用HTTPS重定向服务器
@@ -2382,7 +2390,7 @@
             this.$message.error(res.msg || this.$t('page.host.auto_jump_https.enable_failed'));
           }
         } catch (e) {
-          console.log('启用HTTPS重定向服务器失败:', e);
+          console.log('Failed to enable HTTPS redirect server:', e);
           this.$message.error(this.$t('page.host.auto_jump_https.enable_failed'));
         } finally {
           this.httpsRedirectConfig.loading = false;
@@ -2936,7 +2944,7 @@
             // 防御：若 rules 为空但旧版 headers 存在，自动转为 global 规则（避免数据丢失）
             if (crRules.length === 0 && Array.isArray(crConfig.headers) && crConfig.headers.length > 0) {
               crRules = [{
-                rule_name: '全局默认',
+                rule_name: this.$t('fe.ui.custom_headers.default_rule_name'),
                 match_type: 'global',
                 match_value: '',
                 merge_mode: 'merge',

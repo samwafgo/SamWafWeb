@@ -33,8 +33,8 @@
           <t-form ref="form" :data="searchformData" :label-width="80" colon layout="inline">
             <t-form-item :label="$t('page.host.website')" name="code">
               <t-select v-model="searchformData.code" clearable filterable :style="{ width: '200px' }">
-                <t-option v-for="(item, index) in host_dic" :value="index" :label="item" :key="index">
-                  {{ item }}
+                <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)" :key="index">
+                  {{ hostDisplayLabel(item) }}
                 </t-option>
               </t-select>
             </t-form-item>
@@ -420,14 +420,13 @@
             :placeholder="$t('page.host.batch_copy.select_source_host')"
             style="width: 100%;"
           >
-            <t-option 
-              v-for="(hostLabel, hostCode) in host_dic" 
-              :key="hostCode" 
-              :value="hostCode" 
-              :label="hostLabel"
-              v-if="hostLabel !== '全局网站:0'"
+            <t-option
+              v-for="item in sourceHostOptions"
+              :key="item.code"
+              :value="item.code"
+              :label="hostDisplayLabel(item.host)"
             >
-              {{ hostLabel }}
+              {{ hostDisplayLabel(item.host) }}
             </t-option>
           </t-select>
         </div>
@@ -469,7 +468,7 @@
                 @change="(checked) => handleTargetHostChange(host.code, checked)"
                 class="target-host-checkbox"
               >
-                {{ host.host }}
+                {{ hostDisplayLabel(host.host) }}
               </t-checkbox>
             </div>
           </div>
@@ -539,6 +538,7 @@
 <script lang="ts">
 import {getBaseUrl} from '@/utils/usuallytool';
 import {decryptIncoming} from '@/utils/seccrypto';
+import { hostDisplayLabel as hostLabel } from '@/utils/wafLabels';
 import Vue from 'vue';
 import {
   FileSafetyIcon, FileCopyIcon, LinkIcon, SearchIcon,
@@ -801,6 +801,7 @@ export default Vue.extend({
       hostAddUrl: `${this.samwafglobalconfig.getOnlineUrl()  }/guide/Host.html#_2-新增可被防火墙保护的网站`,
       // 主机字典
       host_dic: {},
+      globalHostCodes: {},
 
       // 弹窗确认
       guardConfirmVisible: false,// 更改防护状态的弹窗控制
@@ -971,19 +972,17 @@ export default Vue.extend({
       const baseLabel = `${data.host}:${data.port}`;
       return bracketContent.length > 0 ? `${baseLabel}(${bracketContent.join(',')})` : baseLabel;
     },
+    /** 批量复制源站点选项（排除全局网站） */
+    sourceHostOptions() {
+      return Object.keys(this.host_dic)
+        .map(code => ({ code, host: this.host_dic[code] }))
+        .filter(item => !this.globalHostCodes[item.code] && !this.isGlobalHostLabel(item.host));
+    },
     /**
      * 可用的目标主机列表（排除源主机）
      */
     availableTargetHosts() {
-      // 从host_dic获取所有可用站点，转换为数组格式
-      const allHosts = Object.keys(this.host_dic).map(code => ({
-        code,
-        host: this.host_dic[code]
-      }));
-      
-      // 过滤掉全局网站（通过host名称判断）
-      const nonGlobalHosts = allHosts.filter(host => host.host !== '全局网站:0');
-      
+      const nonGlobalHosts = this.sourceHostOptions;
       // 只有在选择了源主机时才排除，否则显示所有非全局主机
       if (this.batchCopyForm.sourceHost) {
         return nonGlobalHosts.filter(host => host.code !== this.batchCopyForm.sourceHost);
@@ -1022,6 +1021,20 @@ export default Vue.extend({
     },
   },
   methods: {
+    hostDisplayLabel(raw) {
+      return hostLabel(raw);
+    },
+    // 旧后端标签是 全局网站:0，新后端可能是翻译后的标签；统一按前缀/翻译值识别全局站点
+    isGlobalHostLabel(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s) return false;
+      return (
+        s === '全局网站:0' ||
+        s.startsWith('全局网站') ||
+        s.startsWith(hostLabel('全局网站:0')) ||
+        /^(Global site|All sites)/i.test(s)
+      );
+    },
     openEditorFromQuery() {
       if (this.$route.name !== 'WafHost' || !this.$route.query.editcode) return;
       const editCode = String(this.$route.query.editcode);
@@ -1726,9 +1739,15 @@ export default Vue.extend({
             console.log(resdata);
             if (resdata.code === 0) {
               const host_options = resdata.data;
+              const globalCodes = {};
               for (let i = 0; i < host_options.length; i++) {
-                this.host_dic[host_options[i].value] = host_options[i].label;
+                const item = host_options[i];
+                this.host_dic[item.value] = item.label;
+                if (item.global_host === 1 || item.pre_host === '全局网站:0' || this.isGlobalHostLabel(item.label)) {
+                  globalCodes[item.value] = true;
+                }
               }
+              this.globalHostCodes = globalCodes;
             }
             resolve(); // 调用 resolve 表示加载完成
           })
@@ -2466,7 +2485,7 @@ export default Vue.extend({
       } catch (error) {
         this.batchCopyProgress.status = 'error';
         this.$message.error(this.$t('page.host.batch_copy.copy_failed'));
-        console.error('批量复制失败:', error);
+        console.error('batch copy failed:', error);
       } finally {
         this.batchCopyLoading = false;
       }
@@ -2494,9 +2513,9 @@ export default Vue.extend({
     /**
      * 获取主机显示名称
      */
-    getHostDisplayName(hostCode) { 
-      const hostName = this.host_dic[hostCode] || "无"; 
-      return hostName;
+    getHostDisplayName(hostCode) {
+      const raw = this.host_dic[hostCode];
+      return raw ? hostLabel(raw) : this.$t('page.host.host_display_none');
     },
     /**
      * 关闭批量复制进度弹窗

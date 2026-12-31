@@ -9,6 +9,7 @@ import { clearLocalStorageExceptPreserved,saveCurrentUrl } from '@/constants';
 import { getRequestTimeout, DEFAULT_REQUEST_TIMEOUT } from '@/config/requestTimeout';
 import { NotifyPlugin, DialogPlugin, MessagePlugin } from 'tdesign-vue';
 import { pushLocalNotice, resetLocalNoticeOnLogout } from './localnotice';
+import i18n, { backendLang } from '@/i18n';
 
 // 扩展 axios 配置：请求失败要不要弹提示由这两个标记（连同请求方法）决定，
 // 见 SamWafTechDoc/开发规则规范/2026-08-28-前端全局提示与铃铛消息.md
@@ -217,7 +218,8 @@ instance.interceptors.request.use(
     console.log("request",config)*/
     config.headers['X-Request-Time'] = Math.floor(Date.now() / 1000).toString()
     config.headers['X-Request-Id'] = uuidv4()
-    config.headers['X-Lang'] = localStorage.getItem('lang') || 'zh_CN'
+    // 后端按 X-Lang 本地化响应（NormalizeLang 支持 zh_CN/en_US/ru_RU）
+    config.headers['X-Lang'] = backendLang(i18n.locale)
     // 未显式指定超时的请求，按当前 localStorage 配置动态套用（0/未设都视为未指定）；
     // 单条请求自带的超时（如 AI 生成的长超时）保持不变。
     if (!config.timeout) {

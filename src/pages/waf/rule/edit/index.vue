@@ -516,7 +516,7 @@
               </div>
               <div v-if="testResult.parsed_country || testResult.parsed_province || testResult.parsed_city">
                 <strong>{{ $t('page.rule.detail.test_parsed_location') }}:</strong>
-                {{ testResult.parsed_country }} / {{ testResult.parsed_province }} / {{ testResult.parsed_city }}
+                {{ parsedCountryText }} / {{ testResult.parsed_province }} / {{ testResult.parsed_city }}
               </div>
             </template>
           </t-alert>
@@ -525,7 +525,7 @@
               <div>{{ $t('page.rule.detail.test_not_matched') }}</div>
               <div v-if="testResult.parsed_country || testResult.parsed_province || testResult.parsed_city">
                 <strong>{{ $t('page.rule.detail.test_parsed_location') }}:</strong>
-                {{ testResult.parsed_country }} / {{ testResult.parsed_province }} / {{ testResult.parsed_city }}
+                {{ parsedCountryText }} / {{ testResult.parsed_province }} / {{ testResult.parsed_city }}
               </div>
             </template>
           </t-alert>
@@ -545,6 +545,7 @@ import {
   RULE, RULE_RELATION_DETAIL, RULE_DO_ASSIGNMENT, RULE_DO_METHOD, RULE_DO_METHOD_PARM
 } from '@/service/service-rule';
 import { copyObj } from '@/utils/usuallytool';
+import { countryDisplayName } from '@/utils/countryNames';
 import writeRule from "@/components/write-rule/index.vue";
 import {
   allhost
@@ -824,6 +825,13 @@ export default {
     };
   },
   computed: {
+    parsedCountryText() {
+      if (!this.testResult || !this.testResult.parsed_country) return '';
+      return countryDisplayName(
+        String(this.testResult.parsed_country),
+        this.testResult.parsed_country_code || this.testResult.country_code
+      );
+    },
     // 当前分类下的示例
     filteredExamples() {
       return this.ruleExamples.filter((e) => e.cat === this.exampleCategory);
@@ -1535,6 +1543,7 @@ export default {
             effective_action: resdata.data.effective_action || '',
             effective_skip_modules: resdata.data.effective_skip_modules || [],
             parsed_country: resdata.data.parsed_country || '',
+            parsed_country_code: resdata.data.parsed_country_code || resdata.data.country_code || '',
             parsed_province: resdata.data.parsed_province || '',
             parsed_city: resdata.data.parsed_city || ''
           };

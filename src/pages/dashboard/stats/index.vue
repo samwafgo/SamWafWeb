@@ -79,7 +79,7 @@
           class="log-item"
         >
           <span class="log-time">{{ formatTime(message.timestamp) }}</span> 
-          <span class="log-operation">{{ message.operatype }}</span>
+          <span class="log-operation">{{ operatypeLabel(message.operatype) }}</span>
           <span class="log-data">
             {{ $t('dashboard.stats.qps_label') }}: {{ message.qps }}, 
             {{ $t('dashboard.stats.log_qps_label') }}: {{ message.log_qps }}, 
@@ -111,6 +111,7 @@ import * as echarts from 'echarts/core';
 import { changeChartsTheme } from '@/utils/color';
 
 import {heartbeat_api} from '@/apis/common';
+import { messageTypeLabelKey } from '@/store/modules/notification';
 import SystemMonitor from '@/pages/waf/monitor/index.vue';
 echarts.use([GridComponent, TooltipComponent, LegendComponent, TitleComponent, LineChart, CanvasRenderer]);
 
@@ -224,7 +225,7 @@ export default {
         // 存储到store
         this.$store.commit('stats/addResponseTimeData', responseTimeData);
         
-        console.error('心跳请求失败:', error);
+        console.error(this.$t('fe.dashboard.heartbeat_failed'), error);
       } finally {
         this.heartbeatInFlight = false;
       }
@@ -509,6 +510,10 @@ export default {
     this.stopHeartbeatMonitoring();
   },
   methods: {
+    operatypeLabel(raw) {
+      const key = messageTypeLabelKey(String(raw || ''));
+      return key ? this.$t(key) : raw;
+    },
     initCharts() {
       // 使用 $nextTick 确保 DOM 已经渲染完成
       this.$nextTick(() => {
@@ -1016,7 +1021,7 @@ export default {
         const row = [
           `"${this.formatTime(message.timestamp)}"`,
          // `"${message.server || ''}"`,
-          `"${message.operatype || ''}"`,
+          `"${this.operatypeLabel(message.operatype || '')}"`,
           message.qps || 0,
           message.log_qps || 0,
           message.main_queue || 0,

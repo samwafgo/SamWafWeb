@@ -260,6 +260,14 @@
               </div>
             </t-form-item>
           </template>
+          <t-form-item :label="$t('fe.notify.lang')" name="lang">
+            <t-select v-model="formData.lang" :style="{ width: '480px' }">
+              <t-option value="" :label="$t('fe.notify.lang_default')"></t-option>
+              <t-option value="ru_RU" :label="$t('fe.notify.lang_ru')"></t-option>
+              <t-option value="en_US" :label="$t('fe.notify.lang_en')"></t-option>
+              <t-option value="zh_CN" :label="$t('fe.notify.lang_zh')"></t-option>
+            </t-select>
+          </t-form-item>
           <t-form-item :label="$t('page.notify_channel.label_status')" name="status">
             <t-radio-group v-model="formData.status">
               <t-radio :value="1">{{ $t('common.on') }}</t-radio>
@@ -476,6 +484,14 @@
               </div>
             </t-form-item>
           </template>
+          <t-form-item :label="$t('fe.notify.lang')" name="lang">
+            <t-select v-model="formEditData.lang" :style="{ width: '480px' }">
+              <t-option value="" :label="$t('fe.notify.lang_default')"></t-option>
+              <t-option value="ru_RU" :label="$t('fe.notify.lang_ru')"></t-option>
+              <t-option value="en_US" :label="$t('fe.notify.lang_en')"></t-option>
+              <t-option value="zh_CN" :label="$t('fe.notify.lang_zh')"></t-option>
+            </t-select>
+          </t-form-item>
           <t-form-item :label="$t('page.notify_channel.label_status')" name="status">
             <t-radio-group v-model="formEditData.status">
               <t-radio :value="1">{{ $t('common.on') }}</t-radio>
@@ -518,6 +534,7 @@ const SECRET_CLEAR_SENTINEL = '__SAMWAF_CLEAR__';
 const INITIAL_DATA = {
   name: '',
   type: 'dingtalk',
+  lang: '',
   webhook_url: '',
   secret: '',
   access_token: '',
@@ -671,6 +688,7 @@ export default Vue.extend({
     },
     handleClickEdit(e: any) {
       const row = { ...newFormData(), ...e.row };
+      row.lang = row.lang || '';
       // 如果是通用Webhook类型，解析config_json
       if (row.type === 'webhook' && row.config_json) {
         try {
@@ -684,7 +702,7 @@ export default Vue.extend({
           row.webhook_body_template = config.body_template || '';
           row.webhook_preset = 'custom';
         } catch (err) {
-          console.error('解析Webhook配置失败', err);
+          console.error('failed to parse webhook config', err);
         }
       }
       // 如果是邮件类型，解析config_json
@@ -701,7 +719,7 @@ export default Vue.extend({
           row.email_ssl_mode = config.enable_ssl ? 'ssl' : (config.enable_starttls ? 'starttls' : 'none');
           row.email_skip_verify = config.skip_verify || false;
         } catch (e) {
-          console.error('解析邮件配置失败', e);
+          console.error('failed to parse email config', e);
         }
       }
       // 密钥字段后端已不回显（列表只带 has_secret / has_access_token），
@@ -718,7 +736,7 @@ export default Vue.extend({
     },
     async handleTest(e: any) {
       try {
-        const res = await testNotifyChannel({ id: e.row.id });
+        const res = await testNotifyChannel({ id: e.row.id, lang: e.row.lang || '' });
         if (res.code === 0) {
           MessagePlugin.success(this.$t('page.notify_channel.test_success'));
         } else {

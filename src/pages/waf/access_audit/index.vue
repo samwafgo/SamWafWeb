@@ -60,7 +60,7 @@
             <t-tag v-else theme="danger" variant="light">{{ $t('page.access.audit.result_fail') }}</t-tag>
           </template>
           <template #location="{ row }">
-            <span>{{ [row.country, row.city].filter(Boolean).join(' ') || '-' }}</span>
+            <span>{{ locationText(row) }}</span>
           </template>
           <template #account_name="{ row }">
             {{ actorLabel(row) }}
@@ -102,6 +102,7 @@
 <script lang="ts">
 import Vue from 'vue';
 import { prefix } from '@/config/global';
+import { countryDisplayName } from '@/utils/countryNames';
 import { wafAccessAuditListApi } from '@/apis/access';
 
 const ACCESS_EVENTS = [
@@ -219,6 +220,11 @@ export default Vue.extend({
     },
   },
   methods: {
+    // 国家名按当前语言显示；旧后端给中文国名、新后端可能带 country_code，都统一走这里
+    locationText(row) {
+      const country = countryDisplayName(String(row.country || ''), row.country_code || row.countryCode);
+      return [country, row.city].filter(Boolean).join(' ') || '-';
+    },
     onCategoryChange() {
       if (this.searchformData.event && !this.eventOptions.includes(this.searchformData.event)) {
         this.searchformData.event = '';

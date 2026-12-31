@@ -30,14 +30,17 @@
              <span v-if="row.expiration_info!=''"> {{ row.valid_to}} </span>  
              <span v-if="isIpAddress(row.domain)">
                <!-- IP证书：小于3天显示红色警告，大于3天显示绿色 -->
-               <span v-if="row.expiration_day>0 && row.expiration_day<3" style="color: red"> {{ row.expiration_info}} </span>
-               <span v-if="row.expiration_day>=3" style="color: green"> {{ row.expiration_info}} </span>
+               <span v-if="row.expiration_day>0 && row.expiration_day<3" style="color: red"> {{ sslText(row) }} </span>
+               <span v-if="row.expiration_day>=3" style="color: green"> {{ sslText(row) }} </span>
              </span>
              <span v-else>
                <!-- 域名证书：小于30天显示红色警告，大于30天显示绿色 -->
-               <span v-if="row.expiration_day>0 && row.expiration_day<30" style="color: red"> {{ row.expiration_info}} </span>
-               <span v-if="row.expiration_day>=30" style="color: green"> {{ row.expiration_info}} </span>
+               <span v-if="row.expiration_day>0 && row.expiration_day<30" style="color: red"> {{ sslText(row) }} </span>
+               <span v-if="row.expiration_day>=30" style="color: green"> {{ sslText(row) }} </span>
              </span>
+          </template>
+          <template #visit_log="{ row }">
+            <span>{{ visitLogText(row.visit_log) }}</span>
           </template>
           <template #op="slotProps">
             <a class="t-button-link" @click="handleClickEdit(slotProps)">{{ $t('common.edit') }}</a>
@@ -119,6 +122,7 @@ import {
 import {
   wafSslExpireListApi,wafSslExpireDelApi,wafSslExpireEditApi,wafSslExpireAddApi,wafSslExpireDetailApi,wafSslExpireNowCheckApi,wafSslExpireSyncHostApi
 } from '@/apis/ssl_expire.ts';
+import { formatSslExpiration } from '@/utils/wafLabels';
 
 const INITIAL_DATA = {
 
@@ -251,6 +255,16 @@ export default Vue.extend({
 
   methods: {
     // 判断是否是IP地址
+    // 证书到期文案：旧后端给 "还有 N 天到期"/"已过期 N 天"，新后端给本地化串或 days_left
+    sslText(row) {
+      return formatSslExpiration({ ...row, ssl_expiration_info: row.expiration_info ?? '' });
+    },
+    // 旧后端把中文连接失败前缀写进了 visit_log，展示层补翻译；其余原文保留
+    visitLogText(raw) {
+      const s = String(raw ?? '').trim();
+      const m = s.match(/^无法连接到主机\s+(.+)$/);
+      return m ? this.$t('fe.ssl.connect_failed', { target: m[1] }) : s;
+    },
     isIpAddress(domain) {
       if (!domain) return false;
       // IPv4 正则表达式

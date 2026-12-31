@@ -53,7 +53,7 @@
             <div v-for="row in rightItems" :key="row.id" class="config-row">
               <div class="config-row-main">
                 <div class="config-item-title">
-                  {{ row.remarks || row.item }}
+                  {{ itemLabel(row) }}
                   <t-tag
                     v-if="selectedGroup === '__all__' && row.item_class"
                     size="small"
@@ -76,7 +76,7 @@
                   {{ $t('page.systemconfig.secret_empty') }}
                 </t-tag>
               </div>
-              <div v-else class="config-item-value">{{ row.value }}</div>
+              <div v-else class="config-item-value">{{ displayValue(row) }}</div>
             </div>
           </div>
         </div>
@@ -153,6 +153,12 @@ import {
 // 需要清空必须显式提交这个哨兵值。
 const SECRET_CLEAR_SENTINEL = '__SAMWAF_CLEAR__';
 
+// 仅用于展示：attack_tag_exclude 存的是机器标签，翻译不能写回数据库
+const TAG_LABEL_KEYS = {
+  'ACME证书校验': 'fe.systemconfig.tag_acme_check',
+  '静态文件访问成功': 'fe.systemconfig.tag_static_file_ok',
+};
+
 const INITIAL_DATA = {
   item_class: 'system',
   item: '',
@@ -191,7 +197,8 @@ export default Vue.extend({
       return this.allData.filter((row) => (
         String(row.item || '').toLowerCase().includes(kw) ||
         String(row.value || '').toLowerCase().includes(kw) ||
-        String(row.remarks || '').toLowerCase().includes(kw)
+        String(row.remarks || '').toLowerCase().includes(kw) ||
+        String(this.itemLabel(row) || '').toLowerCase().includes(kw)
       ));
     },
     // 左侧分组列表（含每组数量，随搜索联动）
@@ -235,6 +242,23 @@ export default Vue.extend({
     this.getList();
   },
   methods: {
+    // 配置项显示名：按稳定 item 查前端字典，旧中文后端与本地化后端都显示当前语言
+    itemLabel(row) {
+      const key = row.item ? `fe.systemconfig.items.${row.item}` : '';
+      return key && this.$te(key) ? this.$t(key) : row.remarks || row.item;
+    },
+    // 仅用于展示：attack_tag_exclude 存的是机器标签，翻译不能写回数据库
+    displayValue(row) {
+      if (row.item !== 'attack_tag_exclude') return row.value;
+      return String(row.value ?? '')
+        .split(',')
+        .map((part) => {
+          const m = part.match(/^(\s*)(.*?)(\s*)$/);
+          const key = m ? (TAG_LABEL_KEYS as any)[m[2]] : '';
+          return key ? `${m[1]}${this.$t(key)}${m[3]}` : part;
+        })
+        .join(',');
+    },
     // 分组 key 转多语言名称，缺失时回退原始值
     cateTitle(cls) {
       if (!cls || cls === '__uncategorized__') {

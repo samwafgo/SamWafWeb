@@ -159,6 +159,28 @@
           </t-textarea>
         </t-tooltip>
       </t-form-item>
+
+      <t-form-item :label="$t('fe.ui.captcha.capjs_info_title_ru')">
+        <t-tooltip :content="$t('fe.ui.captcha.capjs_info_title_ru_tips')" placement="top" :overlay-style="{ width: '200px' }" show-arrow>
+          <t-input
+            v-model="localCaptchaConfig.cap_js_config.infoTitle.ru"
+            :style="{ width: '300px' }"
+            :placeholder="$t('fe.ui.captcha.capjs_info_title_ru_placeholder')"
+            @change="updateParent"
+          />
+        </t-tooltip>
+      </t-form-item>
+
+      <t-form-item :label="$t('fe.ui.captcha.capjs_info_text_ru')">
+        <t-tooltip :content="$t('fe.ui.captcha.capjs_info_text_ru_tips')" placement="top" :overlay-style="{ width: '200px' }" show-arrow>
+          <t-textarea
+            v-model="localCaptchaConfig.cap_js_config.infoText.ru"
+            :style="{ width: '400px' }"
+            :placeholder="$t('fe.ui.captcha.capjs_info_text_ru_placeholder')"
+            @change="updateParent"
+          />
+        </t-tooltip>
+      </t-form-item>
     </div>
 
     <!-- 触发来源区：开关只是众多来源之一，不是总闸 -->
@@ -216,13 +238,34 @@ export default {
             expiresMs: 600000,
             infoTitle: {
               zh: "验证码验证",
-              en: "Captcha Verification"
+              en: "Captcha Verification",
+              ru: "Проверка безопасности"
             },
             infoText: {
               zh: "请完成以下验证以继续访问",
-              en: "Please complete the following verification to continue"
+              en: "Please complete the following verification to continue",
+              ru: "Пожалуйста, пройдите проверку, чтобы продолжить"
             }
           };
+        } else {
+          if (!this.localCaptchaConfig.cap_js_config.infoTitle) {
+            this.localCaptchaConfig.cap_js_config.infoTitle = {
+              zh: "验证码验证",
+              en: "Captcha Verification",
+              ru: "Проверка безопасности"
+            };
+          } else if (this.localCaptchaConfig.cap_js_config.infoTitle.ru === undefined || this.localCaptchaConfig.cap_js_config.infoTitle.ru === null) {
+            this.localCaptchaConfig.cap_js_config.infoTitle.ru = '';
+          }
+          if (!this.localCaptchaConfig.cap_js_config.infoText) {
+            this.localCaptchaConfig.cap_js_config.infoText = {
+              zh: "请完成以下验证以继续访问",
+              en: "Please complete the following verification to continue",
+              ru: "Пожалуйста, пройдите проверку, чтобы продолжить"
+            };
+          } else if (this.localCaptchaConfig.cap_js_config.infoText.ru === undefined || this.localCaptchaConfig.cap_js_config.infoText.ru === null) {
+            this.localCaptchaConfig.cap_js_config.infoText.ru = '';
+          }
         }
       },
       immediate: true

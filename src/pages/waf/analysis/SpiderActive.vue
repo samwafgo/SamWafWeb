@@ -18,7 +18,7 @@
         <div style="flex: 1;">
           <t-table :data="spiderPieData" :columns="columns" row-key="name" size="small" :pagination="{ pageSize: 5 }">
             <template #name="{ row }">
-              {{ row.name }}
+              {{ guestDisplayLabel(row.name) }}
             </template>
             <template #value="{ row }">
               {{ row.value }}
@@ -52,6 +52,7 @@ import {
 import {
   allhost
 } from '@/apis/host';
+import { guestDisplayLabel, hostDisplayLabel } from '@/utils/wafLabels';
 import * as echarts from "echarts/core";
 
 export default Vue.extend({
@@ -116,6 +117,9 @@ export default Vue.extend({
     this.showEcarts();
   },
   methods: {
+    guestDisplayLabel(raw) {
+      return guestDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
     loadHostList() {
       return new Promise((resolve, reject) => {
         allhost({})
@@ -124,15 +128,20 @@ export default Vue.extend({
             console.log("host", resdata);
             if (resdata.code === 0) {
               // 直接将返回的数据赋值给 hostOptions
-              this.hostOptions = resdata.data || [];
+              const list = resdata.data || [];
+              this.hostOptions = list.map((item) => ({
+                label: hostDisplayLabel(item.label || ''),
+                value: item.value || '',
+                pre_host: item.pre_host,
+              }));
 
               // 同时更新 host_dic 对象，用于其他地方引用
               this.host_dic = {};
-              for (let i = 0; i < this.hostOptions.length; i++) {
+              for (let i = 0; i < list.length; i++) {
                 this.host_dic[this.hostOptions[i].value] = this.hostOptions[i].label;
 
-                // 如果找到"全局网站:0"，则设置为默认选择
-                if (this.hostOptions[i].label === "全局网站:0") {
+                // 如果找到"全局网站:0"，则设置为默认选择（pre_host 不随语言本地化，label 仅作旧后端回退）
+                if (list[i].pre_host === "全局网站:0" || list[i].label === "全局网站:0") {
                   this.selectedHost = this.hostOptions[i].value;
                   this.globalHost = this.hostOptions[i].value;
                 }
@@ -182,7 +191,7 @@ export default Vue.extend({
 
               // 计算爬虫访问量（可以根据实际需求调整，这里假设除了"正常访客"外都是爬虫）
               this.spiderPV = resdata
-                .filter(item => item.name !== "正常访客")
+                .filter(item => !this.isNormalGuest(item.name))
                 .reduce((sum, item) => sum + item.value, 0);
 
               // 计算爬虫占比
@@ -200,6 +209,9 @@ export default Vue.extend({
           this.$message.error("获取数据失败");
         })
         .finally(() => { })
+    },
+    isNormalGuest(name) {
+      return name === '正常访客' || name === guestDisplayLabel('正常访客');
     },
     showEcarts(){
       //饼图
@@ -222,7 +234,7 @@ export default Vue.extend({
             name: '访问来源',
             type: 'pie',
             radius: '50%',
-            data: this.spiderPieData,
+            data: this.spiderPieData.map((item) => ({ name: guestDisplayLabel(item.name), value: item.value })),
             emphasis: {
               itemStyle: {
                 shadowBlur: 10,

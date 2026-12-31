@@ -238,20 +238,6 @@
           { value: 'system', label: this.$t('page.threatip.land_system') },
           { value: 'both', label: this.$t('page.threatip.land_both') },
         ],
-        // 常用威胁情报IP订阅源预设：点选自动填 code/name/url/parser/threshold(仍可改)。
-        // parser_type 已与各源实际格式对齐(均跳过#注释；plain_mixed 取每行首字段容忍行尾注释)。
-        feedPresets: [
-          { code: 'ustc', name: '科技大学 USTC', url: 'https://blackip.ustc.edu.cn/list.php?txt', parser_type: 'cidr_only', threshold: 0, optionLabel: '科技大学 USTC · blackip.ustc.edu.cn（国内综合恶意IP）' },
-          { code: 'ipsum', name: 'stamparm ipsum', url: 'https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt', parser_type: 'ipsum', threshold: 3, optionLabel: 'stamparm ipsum · github（多源聚合，阈值默认3）' },
-          { code: 'firehol1', name: 'FireHOL Level1', url: 'https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset', parser_type: 'cidr_only', threshold: 0, optionLabel: 'FireHOL Level1 · github（低误报聚合，含Spamhaus/DShield）' },
-          { code: 'blocklistde', name: 'blocklist.de', url: 'https://lists.blocklist.de/lists/all.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: 'blocklist.de · lists.blocklist.de（攻击者IP，全量）' },
-          { code: 'ciarmy', name: 'CINS Army', url: 'https://cinsscore.com/list/ci-badguys.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: 'CINS Army · cinsscore.com（活跃恶意IP）' },
-          { code: 'greensnow', name: 'GreenSnow', url: 'https://blocklist.greensnow.co/greensnow.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: 'GreenSnow · greensnow.co（暴力破解/扫描）' },
-          { code: 'et_comp', name: 'ET Compromised', url: 'https://rules.emergingthreats.net/blockrules/compromised-ips.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: 'ET Compromised · emergingthreats.net（已失陷主机）' },
-          { code: 'spamhaus', name: 'Spamhaus DROP', url: 'https://www.spamhaus.org/drop/drop.txt', parser_type: 'plain_mixed', threshold: 0, optionLabel: 'Spamhaus DROP · spamhaus.org（被劫持网段，低误报）' },
-          { code: 'feodo', name: 'Feodo Tracker', url: 'https://feodotracker.abuse.ch/downloads/ipblocklist.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: 'Feodo Tracker · abuse.ch（僵尸网络C2）' },
-          { code: 'netapi', name: 'NetAPI Honeypot', url: 'https://netapi.com/api2/?method=compromised&dataset_type=ip', parser_type: 'cidr_only', threshold: 0, optionLabel: 'NetAPI Honeypot · netapi.com（自有蜜罐网络捕获的攻击IP，每小时更新）' },
-        ],
         columns: [
           { title: this.$t('page.threatip.label_name'), align: 'left', width: 160, ellipsis: true, colKey: 'name' },
           { title: this.$t('page.threatip.label_code'), width: 120, ellipsis: true, colKey: 'code' },
@@ -278,6 +264,22 @@
       };
     },
     computed: {
+      // 常用威胁情报IP订阅源预设：点选自动填 code/name/url/parser/threshold(仍可改)。
+      // parser_type 已与各源实际格式对齐(均跳过#注释；plain_mixed 取每行首字段容忍行尾注释)。
+      feedPresets() {
+        return [
+          { code: 'ustc', name: this.$t('fe.ui.threatip.preset_ustc_name'), url: 'https://blackip.ustc.edu.cn/list.php?txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_ustc_option') },
+          { code: 'ipsum', name: 'stamparm ipsum', url: 'https://raw.githubusercontent.com/stamparm/ipsum/master/ipsum.txt', parser_type: 'ipsum', threshold: 3, optionLabel: this.$t('fe.ui.threatip.preset_ipsum_option') },
+          { code: 'firehol1', name: 'FireHOL Level1', url: 'https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_firehol_option') },
+          { code: 'blocklistde', name: 'blocklist.de', url: 'https://lists.blocklist.de/lists/all.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_blocklistde_option') },
+          { code: 'ciarmy', name: 'CINS Army', url: 'https://cinsscore.com/list/ci-badguys.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_ciarmy_option') },
+          { code: 'greensnow', name: 'GreenSnow', url: 'https://blocklist.greensnow.co/greensnow.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_greensnow_option') },
+          { code: 'et_comp', name: 'ET Compromised', url: 'https://rules.emergingthreats.net/blockrules/compromised-ips.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_etcomp_option') },
+          { code: 'spamhaus', name: 'Spamhaus DROP', url: 'https://www.spamhaus.org/drop/drop.txt', parser_type: 'plain_mixed', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_spamhaus_option') },
+          { code: 'feodo', name: 'Feodo Tracker', url: 'https://feodotracker.abuse.ch/downloads/ipblocklist.txt', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_feodo_option') },
+          { code: 'netapi', name: 'NetAPI Honeypot', url: 'https://netapi.com/api2/?method=compromised&dataset_type=ip', parser_type: 'cidr_only', threshold: 0, optionLabel: this.$t('fe.ui.threatip.preset_netapi_option') },
+        ];
+      },
       offsetTop() {
         return this.$store.state.setting.isUseTabsRouter ? 48 : 0;
       },

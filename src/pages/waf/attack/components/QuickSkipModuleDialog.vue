@@ -22,7 +22,7 @@
 
       <t-form label-width="110px" :data="form">
         <t-form-item :label="$t('page.visit_log.detail.match_detail.label_host')">
-          <span class="qsm-host">{{ hostName || hostCode }}</span>
+          <span class="qsm-host">{{ hostDisplayLabel(hostName) || hostCode }}</span>
         </t-form-item>
 
         <t-form-item :label="$t('page.visit_log.detail.quick_skip.label_method')">
@@ -95,6 +95,7 @@
 <script lang="ts">
 import Vue from 'vue';
 import { wafRuleAddApi } from '@/apis/rules';
+import { hostDisplayLabel, ruleDisplayLabel } from '@/utils/wafLabels';
 
 function escapeGrl(s: string): string {
   return String(s || '')
@@ -215,6 +216,9 @@ export default Vue.extend({
     },
   },
   methods: {
+    hostDisplayLabel(raw) {
+      return hostDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
     initForm() {
       this.ruleIdent = genRuleIdent();
       const cleanPath = (this.rawUrl || '/').split('?')[0] || '/';
@@ -236,7 +240,7 @@ export default Vue.extend({
         mods.push('SQLI');
       } else if (rt.includes('XSS')) {
         mods.push('XSS');
-      } else if (rt.includes('扫描工具')) {
+      } else if (/(scanner|сканер|сканирован)/.test(ruleDisplayLabel(rt, undefined, 'en_US').toLowerCase())) {
         mods.push('SCAN');
       }
       if (this.missingContentTypeHint) {

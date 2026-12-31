@@ -486,13 +486,6 @@
             value: 'other_block'
           },
         ],
-       /* //响应码
-        blocking_response_code: [
-          {
-            label: this.$t('page.blocking_page.blocking_response_code.resp_code_403'),
-            value: '403'
-          },
-        ],*/
         //攻击类型选项
         attack_type_options: [
           { label: this.$t('page.blocking_page.attack_type_option.default'), value: '' },

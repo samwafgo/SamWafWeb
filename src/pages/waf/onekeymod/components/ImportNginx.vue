@@ -31,7 +31,7 @@
               v-for="item in dirPresets"
               :key="item.key"
               :value="item.key"
-              :label="item.exists ? `${item.name} (${$t('page.one_key_mod.panel_preset_detected')})` : item.name"
+              :label="item.exists ? `${presetLabel(item.name)} (${$t('page.one_key_mod.panel_preset_detected')})` : presetLabel(item.name)"
             />
           </t-select>
         </t-form-item>
@@ -131,6 +131,13 @@
 
   let ridSeq = 0;
 
+  // 后端预设的 name/remote_system 是中文标识，比较/保存仍用 raw 值，仅显示时本地化
+  const PRESET_NAME_KEYS: Record<string, string> = {
+    默认: 'fe.ui.onekeymod.preset_default',
+    小皮面板: 'fe.ui.onekeymod.preset_xppanel',
+    宝塔面板: 'fe.ui.onekeymod.preset_baota',
+  };
+
   export default Vue.extend({
     name: 'ImportNginx',
     data() {
@@ -186,6 +193,10 @@
       this.loadPresets();
     },
     methods: {
+      presetLabel(name: string) {
+        const key = PRESET_NAME_KEYS[name];
+        return key ? this.$t(key) : name;
+      },
       loadPresets() {
         wafOneKeyModPresetsApi()
           .then((res) => {
