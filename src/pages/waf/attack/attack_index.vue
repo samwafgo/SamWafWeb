@@ -47,7 +47,7 @@
                 <div v-if="!isGroupClosed(group.name)" :key="'b-' + group.name">
                   <div v-for="item in group.items" :key="item.value" class="facet-item"
                        :class="{ 'is-active': attackSearchformData.rule === item.value }"
-                       :title="item.value" @click="selectTag(item.value)">
+                       :title="item.display" @click="selectTag(item.value)">
                     <span class="nm">{{ item.short }}</span>
                     <span class="badge">{{ formatCount(item.count) }}</span>
                     <t-icon class="del" name="close" @click.native.stop="handleDeleteTagByName(item.value)" />
@@ -94,7 +94,7 @@
           <div class="cur-bar">
             <span class="cur-label">{{ $t('page.attack_log.current_filter') }}</span>
             <t-tag shape="round" theme="primary" variant="light">
-              {{ attackSearchformData.rule || $t('page.attack_log.all_rules') }}
+              {{ attackSearchformData.rule ? ipTagDisplayLabel(attackSearchformData.rule) : $t('page.attack_log.all_rules') }}
             </t-tag>
             <t-link v-if="attackSearchformData.rule" theme="primary" hover="color" size="small" @click="selectTag('')">
               {{ $t('page.attack_log.clear_filter') }}
@@ -140,7 +140,12 @@
                      :headerAffixProps="{ offsetTop: offsetTop, container: getContainer }" :stripe="true">
 
               <template #rule="{ row }">
-                <t-tag v-if="row.rule !== ''" shape="round" theme="primary" variant="outline">{{row.rule}}</t-tag>
+                <t-tag v-if="ruleRawValue(row) !== ''" shape="round" theme="primary" variant="outline">
+                  {{ ruleDisplayLabel(row.rule, row.rule_raw) }}
+                </t-tag>
+              </template>
+              <template #ip_total_tag="{ row }">
+                <span :title="localizeTagList(row.ip_total_tag)">{{ localizeTagList(row.ip_total_tag) }}</span>
               </template>
               <template #ip="{ row }">
                 <!-- 点 IP 直接开归属查询：排查时最想知道的就是「这个IP现在被什么拦着」 -->
@@ -250,6 +255,7 @@ import {attackIpListApi,allattacktaglist,deleteTagByNameApi,ipTagDbStatusApi,ipW
 import {get_detail_by_item_api, edit_system_config_api} from '@/apis/systemconfig';
 import WebLogList  from './index.vue'
 import { ConvertUnixToDate } from '@/utils/date';
+import { ipTagDisplayLabel, ruleCategory, ruleDisplayLabel, ruleRawValue } from '@/utils/wafLabels';
 export default Vue.extend({
   name: 'WebLogAttackListBase',
   components: {
@@ -412,12 +418,14 @@ export default Vue.extend({
             if (m) count = Number(m[2]);
           }
           const name = String(t.value);
-          const idx = name.search(/[:：]/);
+          const display = ipTagDisplayLabel(name, String(this.$i18n.locale || ''));
+          const idx = display.search(/[:：]/);
           return {
             value: name,
             label: t.label,
             name,
-            short: idx > -1 ? name.slice(idx + 1).trim() : name,
+            display,
+            short: idx > -1 ? display.slice(idx + 1).trim() : display,
             count,
           };
         });
@@ -429,7 +437,9 @@ export default Vue.extend({
     groupedTags() {
       const kw = this.tagKeyword.trim().toLowerCase();
       const list = kw
-        ? this.tagList.filter((t: any) => t.name.toLowerCase().indexOf(kw) >= 0)
+        ? this.tagList.filter(
+            (t: any) => t.name.toLowerCase().indexOf(kw) >= 0 || t.display.toLowerCase().indexOf(kw) >= 0,
+          )
         : this.tagList;
       const map = {};
       const order = [];
@@ -452,7 +462,7 @@ export default Vue.extend({
     tabTags() {
       const all = [{ value: '', label: this.$t('page.attack_log.all_rules') }];
       return all.concat(
-        this.tagList.map((t: any) => ({ value: t.value, label: `${t.name} ${this.formatCount(t.count)}` })),
+        this.tagList.map((t: any) => ({ value: t.value, label: `${t.display} ${this.formatCount(t.count)}` })),
       );
     },
     columnControllerConfig() {
@@ -486,13 +496,33 @@ export default Vue.extend({
       if (v >= 10000) return `${(v / 10000).toFixed(1)}万`;
       return String(v);
     },
+    ipTagDisplayLabel(raw) {
+      return ipTagDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
+    ruleRawValue(row) {
+      return ruleRawValue(row);
+    },
+    ruleDisplayLabel(raw, rawAlt, locale) {
+      return ruleDisplayLabel(raw, rawAlt, locale === undefined ? String(this.$i18n.locale || '') : locale);
+    },
+    localizeTagList(raw) {
+      const s = String(raw === null || raw === undefined ? '' : raw);
+      if (!s) return '';
+      const locale = String(this.$i18n.locale || '');
+      return s
+        .split(',')
+        .map((part) => ipTagDisplayLabel(part.trim(), locale))
+        .filter(Boolean)
+        .join(', ');
+    },
     // 冒号前缀优先，无冒号的按关键词兜底，保证新规则名也能自动落位
     groupOf(name) {
       const m = String(name).match(/^(.+?)[:：]/);
-      if (m) return m[1];
-      if (/黑名单|白名单|威胁情报|IP组/.test(name)) return this.$t('page.attack_log.group_list');
-      if (/频次访问限制/.test(name)) return this.$t('page.attack_log.group_cc');
-      if (/静态文件/.test(name)) return this.$t('page.attack_log.group_static');
+      if (m) return this.ruleDisplayLabel(m[1]);
+      if (ruleCategory(name) === 'list') return this.$t('page.attack_log.group_list');
+      const canonical = ruleDisplayLabel(name, undefined, 'en_US').toLowerCase();
+      if (/rate limit|frequency|частот/.test(canonical)) return this.$t('page.attack_log.group_cc');
+      if (/static file|статическ/.test(canonical)) return this.$t('page.attack_log.group_static');
       return this.$t('page.attack_log.group_other');
     },
     isGroupClosed(name) {
@@ -846,7 +876,7 @@ export default Vue.extend({
 
       const dialog1 = this.$dialog.confirm({
         header: this.$t('page.attack_log.delete_tag_header'),
-        body: this.$t('page.attack_log.delete_tag_confirm', { tag: currentTag }),
+        body: this.$t('page.attack_log.delete_tag_confirm', { tag: this.ipTagDisplayLabel(currentTag) }),
         confirmBtn: this.$t('common.next_step'),
         cancelBtn: this.$t('common.cancel'),
         onConfirm: ({ e }) => {
@@ -934,10 +964,23 @@ export default Vue.extend({
     handleBatchClearSelection() {
       this.batchDeleteTags = [];
     },
+    localizeBatchTagOption(item) {
+      const value = String(item && item.value !== undefined && item.value !== null ? item.value : '');
+      if (!value) return item;
+      const rawLabel = String(item && item.label !== undefined && item.label !== null ? item.label : value);
+      const m = rawLabel.match(/^(.*)\s+\((\d+)\)\s*$/);
+      const display = ipTagDisplayLabel(value || (m ? m[1] : rawLabel), String(this.$i18n.locale || ''));
+      if (m) return { ...item, label: `${display} (${m[2]})` };
+      if (item && item.count !== undefined && item.count !== null && item.count !== '') {
+        return { ...item, label: `${display} (${item.count})` };
+      }
+      return { ...item, label: display };
+    },
     handleBatchDeleteTag() {
       // 每次打开都重新拉一次完整标签（含被排除的），保证清理入口不丢
       allattacktaglist({ with_benign: 1 }).then((res) => {
-        this.batchTagOptions = Array.isArray(res.data) ? res.data : [];
+        const rows = Array.isArray(res.data) ? res.data : [];
+        this.batchTagOptions = rows.map((item) => this.localizeBatchTagOption(item));
       });
       this.batchDeleteTags = [];
       this.batchDeleteMode = 'tag_only';

@@ -296,7 +296,7 @@ export default {
       if ((!config.rules || config.rules.length === 0) && config.headers && config.headers.length > 0) {
         config.rules = [
           {
-            rule_name: '全局默认',
+            rule_name: this.$t('fe.ui.custom_headers.default_rule_name'),
             match_type: 'global',
             match_value: '',
             merge_mode: 'merge',
@@ -415,7 +415,7 @@ export default {
       switch (type) {
         case 'global_security':
           newRule = {
-            rule_name: '全局安全头',
+            rule_name: this.$t('fe.ui.custom_headers.preset_global_security_name'),
             match_type: 'global',
             match_value: '',
             merge_mode: 'merge',
@@ -428,7 +428,7 @@ export default {
           break;
         case 'media':
           newRule = {
-            rule_name: '媒体文件预览',
+            rule_name: this.$t('fe.ui.custom_headers.preset_media_name'),
             match_type: 'suffix',
             match_value: '.mp4;.mp3;.flv;.mov;.webm;.ogg;.wav;.m4a',
             merge_mode: 'merge',
@@ -440,7 +440,7 @@ export default {
           break;
         case 'api':
           newRule = {
-            rule_name: 'API路径头',
+            rule_name: this.$t('fe.ui.custom_headers.preset_api_name'),
             match_type: 'prefix',
             match_value: '/api/',
             merge_mode: 'merge',

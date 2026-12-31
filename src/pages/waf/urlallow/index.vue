@@ -24,7 +24,7 @@
           <t-form ref="form" :data="searchformData" :label-width="80" layout="inline" colon :style="{ marginBottom: '8px' }">
             <t-form-item :label="$t('page.urlallow.label_website')" name="host_code">
               <t-select v-model="searchformData.host_code" clearable  filterable :style="{ width: '150px' }">
-                <t-option v-for="(item, index) in host_dic" :value="index" :label="item" :key="index">
+                <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)" :key="index">
                   {{ item }}
                 </t-option>
               </t-select>
@@ -49,7 +49,7 @@
           :headerAffixedTop="true" :headerAffixProps="{ offsetTop: offsetTop, container: getContainer }">
 
           <template #host_code="{ row }">
-            <span> {{host_dic[row.host_code]}}</span>
+            <span> {{ hostDisplayLabel(host_dic[row.host_code] || '') }}</span>
           </template>
 
           <template #is_enable="{ row }">
@@ -72,7 +72,7 @@
         <t-form :data="formData" ref="form" :rules="rules" @submit="onSubmit" :labelWidth="100">
           <t-form-item :label="$t('page.urlallow.label_website')" name="host_code">
             <t-select v-model="formData.host_code" clearable filterable :style="{ width: '480px' }">
-              <t-option v-for="(item, index) in host_dic" :value="index" :label="item"
+              <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)"
                 :key="index">
                 {{ item }}
               </t-option>
@@ -110,7 +110,7 @@
         <t-form :data="formEditData" ref="form" :rules="rules" @submit="onSubmitEdit" :labelWidth="100">
           <t-form-item :label="$t('page.urlallow.label_website')" name="host_code">
             <t-select v-model="formEditData.host_code" clearable :style="{ width: '480px' }">
-              <t-option v-for="(item, index) in host_dic" :value="index" :label="item"
+              <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)"
                 :key="index">
                 {{ item }}
               </t-option>
@@ -180,6 +180,7 @@
   import {
     allhost
   } from '@/apis/host';
+  import { hostDisplayLabel as hostLabel } from '@/utils/wafLabels';
   import {
     wafURLWhiteListApi,wafURLWhiteDelApi,wafURLWhiteEditApi,wafURLWhiteAddApi,wafURLWhiteDetailApi,
     wafURLWhiteBatchDelApi,wafURLWhiteDelAllApi,
@@ -350,6 +351,9 @@
     },
 
     methods: {
+      hostDisplayLabel(raw: string) {
+        return hostLabel(raw);
+      },
       loadHostList() {
         return new Promise((resolve, reject) => {
           allhost()

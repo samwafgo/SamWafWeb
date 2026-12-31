@@ -3,6 +3,9 @@ import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { v4 as uuidv4 } from 'uuid';
 import {ensureSecSession, currentKeyId, encryptOutgoing, decryptIncoming} from './seccrypto'
 import proxy from "@/config/host";
+import i18n, { backendLang } from '@/i18n';
+
+const t = (key, params) => i18n.t(key, i18n.locale, params || {});
 const env = import.meta.env.MODE || 'development';
 export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, onError,onComplete }) {
   console.log('fetchChatStream history',  history)
@@ -33,6 +36,7 @@ export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, o
       // 这条请求不走 axios，防重放头得自己加，否则被 ReplayProtect 直接拦掉
       "X-Request-Time": Math.floor(Date.now() / 1000).toString(),
       "X-Request-Id": uuidv4(),
+      "X-Lang": backendLang(i18n.locale),
       // 声明会话密钥，后端据此加密流里的每一条 content
       ...(keyId ? { "X-Sec-Ver": "2", "X-Key-Id": keyId } : {}),
     },
@@ -47,7 +51,7 @@ export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, o
       }
       // 非 SSE 响应基本都是被中间件拦下来了（未登录/防重放/IP白名单等），
       // 把后端的 msg 原样带出来，不要吞成一句"请稍后重试"
-      let message = `出错了(${e.status})，请稍后重试`;
+      let message = t('fe.infra.ai_status_error', { status: e.status });
       try {
         const body = await e.json();
         if (body && (body.msg || body.message)) {
@@ -66,7 +70,7 @@ export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, o
       console.log('onmessage', msg)
       if (typeof msg.data !== 'string' || msg.data.trim() === '') {
         console.log('Received invalid or empty data:', msg.data);
-        const fallback = { content: "远程服务器返回了非JSON数据", role: "assistant" };
+        const fallback = { content: t('fe.infra.ai_bad_json'), role: "assistant" };
         return onSuccess(fallback);
       }
 
@@ -81,13 +85,13 @@ export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, o
         }
         onSuccess(res);
       } catch (error) {
-        console.log('JSON 解析失败:', error, '原始数据:', msg.data);
-        const fallback = { content: "远程服务器返回了非JSON数据", role: "assistant" };
+        console.log('JSON parse failed:', error, 'raw data:', msg.data);
+        const fallback = { content: t('fe.infra.ai_bad_json'), role: "assistant" };
         onSuccess(fallback);
       }
     },
     onclose() {
-      onComplete("连接已关闭，请稍后重试");
+      onComplete(t('fe.infra.ai_closed'));
       //ctrl.abort();
     },
     onerror(err) {
@@ -95,7 +99,7 @@ export async function fetchChatStream({    history, q, scene, ctrl, onSuccess, o
       if (err && err.__samwafHandled) {
         throw err;
       }
-      onError("出错了,请稍后刷新重试");
+      onError(t('fe.infra.ai_error_retry'));
       // 抛出去终止重试，否则 fetchEventSource 会不停重连
       throw err;
     },

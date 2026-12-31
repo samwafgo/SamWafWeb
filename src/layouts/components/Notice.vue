@@ -52,7 +52,7 @@
                   class="preset-tag"
                   @click="togglePresetRule(rule)"
                 >
-                  {{ rule }}
+                  {{ presetRuleLabel(rule) }}
                 </t-tag>
               </div>
               <t-textarea
@@ -93,7 +93,7 @@
                 {{ item.message_data }}
                 <span v-if="item.message_count > 1" class="msg-count">{{ item.message_count }}</span>
               </p>
-              <p class="msg-type">{{ item.message_type }}</p>
+              <p class="msg-type">{{ messageTypeLabel(item.message_type) }}</p>
             </div>
             <p class="msg-time">{{ item.message_datetime }}</p>
             <template #action>
@@ -156,6 +156,7 @@ import { MailIcon, NotificationIcon, SettingIcon } from 'tdesign-icons-vue';
 import EmptyNothingIcon from '@/assets/assets-empty-nothing.svg';
 import { NotificationItem } from '@/interface';
 import { get_detail_by_item_api, edit_system_config_by_item_api } from '@/apis/systemconfig';
+import { messageTypeLabelKey } from '@/store/modules/notification';
 
 export default Vue.extend({
   components: {
@@ -195,6 +196,24 @@ export default Vue.extend({
     },
   },
   methods: {
+    messageTypeLabel(raw: string) {
+      const key = messageTypeLabelKey(raw);
+      return key && this.$te(key) ? this.$t(key) : raw;
+    },
+    presetRuleLabel(rule: string) {
+      const keys: Record<string, string> = {
+        'IP黑名单': 'page.notice.guard_preset_ip_blacklist',
+        'URL黑名单': 'page.notice.guard_preset_url_blacklist',
+        CC: 'page.notice.guard_preset_cc',
+        '爬虫': 'page.notice.guard_preset_spider',
+        'SQL注入': 'page.notice.guard_preset_sqli',
+        XSS: 'page.notice.guard_preset_xss',
+        '敏感词': 'page.notice.guard_preset_sensitive',
+        '防盗链': 'page.notice.guard_preset_hotlink',
+      };
+      const key = keys[rule];
+      return key && this.$te(key) ? this.$t(key) : rule;
+    },
     switchTab(tab: string) {
       this.pickedTab = tab;
     },

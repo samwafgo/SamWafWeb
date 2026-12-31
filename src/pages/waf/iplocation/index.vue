@@ -50,7 +50,7 @@
             <t-tag theme="success" variant="light" size="small">数据源：{{ testResult.used_source || '-' }}</t-tag>
             <t-tag v-if="testResult.used_source === 'ip2region' && testResult.used_format" theme="default" variant="light" size="small">格式：{{ testResult.used_format }}</t-tag>
           </div>
-          <span class="result-item"><strong>{{ $t('page.iplocation.country') }}：</strong>{{ testResult.country || '-' }}</span>
+          <span class="result-item"><strong>{{ $t('page.iplocation.country') }}：</strong>{{ testCountry }}</span>
           <span class="result-item"><strong>{{ $t('page.iplocation.province') }}：</strong>{{ testResult.province || '-' }}</span>
           <span class="result-item"><strong>{{ $t('page.iplocation.city') }}：</strong>{{ testResult.city || '-' }}</span>
           <span class="result-item"><strong>{{ $t('page.iplocation.isp') }}：</strong>{{ testResult.isp || '-' }}</span>
@@ -227,7 +227,7 @@
       <t-table v-else :data="upgradeInfo.files" :columns="fileColumns" :bordered="true" :hover="true" size="small" rowKey="key">
         <!-- 数据库：名称 + 覆盖的 IP 类型。许可证对选库没有帮助，挪进帮助抽屉 -->
         <template #db="{ row }">
-          <div style="font-weight: 500;">{{ row.desc }}</div>
+          <div style="font-weight: 500;">{{ fileDesc(row) }}</div>
           <div style="margin-top: 3px;">
             <t-tag size="small" variant="light" theme="default">{{ ipTypeText(row.ip_type) }}</t-tag>
           </div>
@@ -368,6 +368,7 @@ import { MessagePlugin, DialogPlugin } from 'tdesign-vue';
 import { HelpCircleIcon } from 'tdesign-icons-vue';
 import { getIPDBStatusApi, getIPDBConfigApi, saveIPDBConfigApi, reloadIPDBApi, testIPLookupApi, checkIPDBUpgradeApi, applyIPDBUpgradeApi, getIPDBUpgradeProgressApi, cancelIPDBUpgradeApi } from '@/apis/iplocation';
 import { getBaseUrl } from '@/utils/usuallytool';
+import { countryDisplayName } from '@/utils/countryNames';
 import { v4 as uuidv4 } from 'uuid';
 
 export default Vue.extend({
@@ -521,6 +522,12 @@ export default Vue.extend({
     };
   },
   computed: {
+    testCountry(): string {
+      const r = this.testResult;
+      return r && r.country
+        ? countryDisplayName(String(r.country), r.country_code || r.countryCode, String(this.$i18n.locale || ''))
+        : '-';
+    },
     hasFileRows(): boolean {
       return !!(this.upgradeInfo.files && this.upgradeInfo.files.length);
     },
@@ -572,6 +579,11 @@ export default Vue.extend({
     this.stopProgressPolling();
   },
   methods: {
+    // 数据库名称按稳定 key 查前端字典；后端已本地化或未知 key 时用原 desc
+    fileDesc(row) {
+      const key = row.key ? `fe.iplocation.files.${row.key}` : '';
+      return key && this.$te(key) ? this.$t(key) : row.desc;
+    },
     async loadStatus() {
       try {
         const res = await getIPDBStatusApi();

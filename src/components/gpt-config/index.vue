@@ -46,13 +46,13 @@
       <div class="gpt-preset-list">
         <div class="gpt-preset-item" v-for="(p, pIndex) in gptProviders" :key="pIndex">
           <div class="gpt-preset-main">
-            <span class="gpt-preset-name">{{ p.name }}</span>
+            <span class="gpt-preset-name">{{ gptPresetNameView(p) }}</span>
             <span class="gpt-preset-desc">{{ gptPresetDesc(p) }}</span>
           </div>
-          <div class="gpt-preset-url">{{ p.url }}</div>
+          <div class="gpt-preset-url">{{ gptPresetUrlView(p) }}</div>
           <div class="gpt-preset-models">
             <t-tag
-              v-for="(m, mIndex) in p.models"
+              v-for="(m, mIndex) in gptPresetModelsView(p)"
               :key="mIndex"
               size="small"
               variant="light"
@@ -77,7 +77,13 @@
 
 <script>
 import { wafGptConfigGetApi, wafGptConfigSaveApi } from '@/apis/gpt';
-import { GPT_PROVIDERS } from '@/utils/gptProviders';
+import {
+  GPT_PROVIDERS,
+  gptPresetDesc as localizedPresetDesc,
+  gptPresetModels,
+  gptPresetName,
+  gptPresetUrl,
+} from '@/utils/gptProviders';
 
 // 与后端 waf_service.ConfigClearSentinel 约定：密钥留空=保留原值，
 // 要真正清空必须提交这个哨兵值。
@@ -132,15 +138,24 @@ export default {
       }
     },
     // 预设服务商说明（按界面语言）
+    gptPresetNameView(p) {
+      return gptPresetName(p, String((this.$i18n && this.$i18n.locale) || ''));
+    },
     gptPresetDesc(p) {
-      const lang = ((this.$i18n && this.$i18n.locale) || '').toLowerCase();
-      const en = lang.indexOf('en') === 0 || lang.indexOf('ru') === 0;
-      return en ? p.en : p.zh;
+      return localizedPresetDesc(p, String((this.$i18n && this.$i18n.locale) || ''));
+    },
+    gptPresetUrlView(p) {
+      return gptPresetUrl(p, String((this.$i18n && this.$i18n.locale) || ''));
+    },
+    gptPresetModelsView(p) {
+      return gptPresetModels(p, String((this.$i18n && this.$i18n.locale) || ''));
     },
     // 应用预设：填 url + 选定/默认模型
     applyGptPreset(p, model) {
-      this.gptConfig.gpt_url = p.url;
-      this.gptConfig.gpt_model = model || (p.models && p.models[0]) || '';
+      const locale = String((this.$i18n && this.$i18n.locale) || '');
+      this.gptConfig.gpt_url = gptPresetUrl(p, locale);
+      const models = gptPresetModels(p, locale);
+      this.gptConfig.gpt_model = model || (models && models[0]) || '';
     },
     // 清空密钥：留空只表示“保留原值”，真要清空得显式提交哨兵值
     onClickClearToken() {

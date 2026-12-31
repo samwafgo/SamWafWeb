@@ -15,94 +15,116 @@ require('codemirror/mode/sql/sql')
 require('codemirror/addon/hint/show-hint')
 require('codemirror/addon/hint/sql-hint')
 
-// ============ SamWaf 规则自动补全词库（中英双语） ============
+// ============ SamWaf 规则自动补全词库（中英俄三语） ============
 // 与规则编辑页的字段/函数保持一致，用户写规则时按 . 或 Ctrl+空格即可弹出提示，无需记忆
-// 每一项: text=插入的代码；dispZh/dispEn=下拉显示名(缺省用 text)；zh/en=中英文解释
-// 当前语言，由组件 mounted 时按 i18n locale 设置
+// 每一项: text=插入的代码；dispZh/dispEn/dispRu=下拉显示名(缺省用 text)；zh/en/ru=解释；textEn/textRu=非中文插入示例
+// 当前语言，由组件 mounted / locale 变化时按 i18n locale 设置
 let wafLang = 'zh_CN'
 
 // MF.<字段> —— 当前请求的信息
 const MF_FIELDS = [
-  { text: 'HOST', zh: '请求域名', en: 'Request host' },
-  { text: 'URL', zh: '请求地址(含路径)', en: 'Request URL (with path)' },
-  { text: 'REFERER', zh: '来源页 Referer', en: 'Referer header' },
-  { text: 'USER_AGENT', zh: '浏览器标识 UA', en: 'User-Agent' },
-  { text: 'METHOD', zh: '请求方法 GET/POST...', en: 'HTTP method GET/POST...' },
-  { text: 'COOKIES', zh: '请求 Cookie', en: 'Request cookies' },
-  { text: 'BODY', zh: '请求体内容', en: 'Request body' },
-  { text: 'PORT', zh: '访问端口(数值)', en: 'Port (number)' },
-  { text: 'SRC_IP', zh: '访客来源IP', en: 'Client source IP' },
-  { text: 'COUNTRY', zh: '国家(如 中国)', en: 'Country (e.g. 中国)' },
-  { text: 'PROVINCE', zh: '省份', en: 'Province' },
-  { text: 'CITY', zh: '城市', en: 'City' },
+  { text: 'HOST', zh: '请求域名', en: 'Request host', ru: 'Домен запроса' },
+  { text: 'URL', zh: '请求地址(含路径)', en: 'Request URL (with path)', ru: 'URL запроса (с путём)' },
+  { text: 'REFERER', zh: '来源页 Referer', en: 'Referer header', ru: 'Заголовок Referer' },
+  { text: 'USER_AGENT', zh: '浏览器标识 UA', en: 'User-Agent', ru: 'User-Agent браузера' },
+  { text: 'METHOD', zh: '请求方法 GET/POST...', en: 'HTTP method GET/POST...', ru: 'HTTP-метод GET/POST...' },
+  { text: 'COOKIES', zh: '请求 Cookie', en: 'Request cookies', ru: 'Cookie запроса' },
+  { text: 'BODY', zh: '请求体内容', en: 'Request body', ru: 'Тело запроса' },
+  { text: 'PORT', zh: '访问端口(数值)', en: 'Port (number)', ru: 'Порт (число)' },
+  { text: 'SRC_IP', zh: '访客来源IP', en: 'Client source IP', ru: 'IP-адрес клиента' },
+  { text: 'COUNTRY', zh: '国家(如 中国)', en: 'Country (e.g. China)', ru: 'Страна (например, Китай)' },
+  { text: 'PROVINCE', zh: '省份', en: 'Province', ru: 'Регион' },
+  { text: 'CITY', zh: '城市', en: 'City', ru: 'Город' },
 ]
 // MF 上的方法
 const MF_METHODS = [
-  { text: 'GetHeaderValue("")', dispZh: 'GetHeaderValue(头名)', dispEn: 'GetHeaderValue(name)', zh: '取指定请求头的值', en: 'Get a request header value' },
-  { text: 'GetIPFailureCount(5)', dispZh: 'GetIPFailureCount(分钟)', dispEn: 'GetIPFailureCount(minutes)', zh: '近N分钟内该IP失败次数', en: 'IP failure count in last N minutes' },
-  { text: 'IsSafeBot()', zh: '是否搜索引擎等安全爬虫', en: 'Is a known safe bot (search engine)' },
+  { text: 'GetHeaderValue("")', dispZh: 'GetHeaderValue(头名)', dispEn: 'GetHeaderValue(name)', dispRu: 'GetHeaderValue(имя)', zh: '取指定请求头的值', en: 'Get a request header value', ru: 'Получить значение указанного заголовка запроса' },
+  { text: 'GetIPFailureCount(5)', dispZh: 'GetIPFailureCount(分钟)', dispEn: 'GetIPFailureCount(minutes)', dispRu: 'GetIPFailureCount(минуты)', zh: '近N分钟内该IP失败次数', en: 'IP failure count in last N minutes', ru: 'Число ошибок IP за последние N минут' },
+  { text: 'IsSafeBot()', zh: '是否搜索引擎等安全爬虫', en: 'Is a known safe bot (search engine)', ru: 'Безопасный поисковый робот (например, поисковые системы)' },
 ]
 // 字符串字段(如 MF.URL)上的方法
 const STR_METHODS = [
-  { text: 'Contains("")', dispZh: 'Contains(子串)', dispEn: 'Contains(substr)', zh: '包含指定子串', en: 'Contains substring' },
-  { text: 'HasPrefix("")', dispZh: 'HasPrefix(前缀)', dispEn: 'HasPrefix(prefix)', zh: '以指定前缀开头', en: 'Starts with prefix' },
-  { text: 'HasSuffix("")', dispZh: 'HasSuffix(后缀)', dispEn: 'HasSuffix(suffix)', zh: '以指定后缀结尾', en: 'Ends with suffix' },
+  { text: 'Contains("")', dispZh: 'Contains(子串)', dispEn: 'Contains(substr)', dispRu: 'Contains(подстрока)', zh: '包含指定子串', en: 'Contains substring', ru: 'Содержит указанную подстроку' },
+  { text: 'HasPrefix("")', dispZh: 'HasPrefix(前缀)', dispEn: 'HasPrefix(prefix)', dispRu: 'HasPrefix(префикс)', zh: '以指定前缀开头', en: 'Starts with prefix', ru: 'Начинается с указанного префикса' },
+  { text: 'HasSuffix("")', dispZh: 'HasSuffix(后缀)', dispEn: 'HasSuffix(suffix)', dispRu: 'HasSuffix(суффикс)', zh: '以指定后缀结尾', en: 'Ends with suffix', ru: 'Заканчивается указанным суффиксом' },
 ]
 // RF.<函数> —— 规则函数与命中动作
 const RF_FUNCS = [
   // 动作（用在 then 里，必须以分号结尾，grule 语法要求）
-  { text: 'Deny();', dispZh: 'Deny()', dispEn: 'Deny()', zh: '动作：命中即拦截(默认)', en: 'Action: block on match (default)' },
-  { text: 'Drop();', dispZh: 'Drop()', dispEn: 'Drop()', zh: '动作：直接断开连接(444，不返回响应；H2/H3 降级 403)', en: 'Action: drop connection immediately (444, no response; H2/H3 falls back to 403)' },
-  { text: 'Allow();', dispZh: 'Allow()', dispEn: 'Allow()', zh: '动作：放行(后续检测照常)', en: 'Action: allow (later checks still run)' },
-  { text: 'Allow("CC");', dispZh: 'Allow(模块...)', dispEn: 'Allow(modules...)', zh: '动作：放行并跳过指定检测(CC/AI/SQLI...)', en: 'Action: allow and skip given checks' },
-  { text: 'AllowAll();', dispZh: 'AllowAll()', dispEn: 'AllowAll()', zh: '动作：放行并跳过后续所有检测', en: 'Action: allow and skip all later checks' },
-  { text: 'Log();', dispZh: 'Log()', dispEn: 'Log()', zh: '动作：仅记录不拦截', en: 'Action: log only, do not block' },
-  { text: 'Ban(10);', dispZh: 'Ban(分钟)', dispEn: 'Ban(minutes)', zh: '动作：拦截并临时封禁该IP，无需单独开启', en: 'Action: block and temporarily ban this IP; no separate switch required' },
+  { text: 'Deny();', dispZh: 'Deny()', dispEn: 'Deny()', dispRu: 'Deny()', zh: '动作：命中即拦截(默认)', en: 'Action: block on match (default)', ru: 'Действие: блокировать при совпадении (по умолчанию)' },
+  { text: 'Drop();', dispZh: 'Drop()', dispEn: 'Drop()', dispRu: 'Drop()', zh: '动作：直接断开连接(444，不返回响应；H2/H3 降级 403)', en: 'Action: drop connection immediately (444, no response; H2/H3 falls back to 403)', ru: 'Действие: немедленно разорвать соединение (444, без ответа; H2/H3 — резервный 403)' },
+  { text: 'Allow();', dispZh: 'Allow()', dispEn: 'Allow()', dispRu: 'Allow()', zh: '动作：放行(后续检测照常)', en: 'Action: allow (later checks still run)', ru: 'Действие: пропустить (последующие проверки продолжаются)' },
+  { text: 'Allow("CC");', dispZh: 'Allow(模块...)', dispEn: 'Allow(modules...)', dispRu: 'Allow(модули...)', zh: '动作：放行并跳过指定检测(CC/AI/SQLI...)', en: 'Action: allow and skip given checks', ru: 'Действие: пропустить и отключить указанные проверки (CC/AI/SQLI...)' },
+  { text: 'AllowAll();', dispZh: 'AllowAll()', dispEn: 'AllowAll()', dispRu: 'AllowAll()', zh: '动作：放行并跳过后续所有检测', en: 'Action: allow and skip all later checks', ru: 'Действие: пропустить и отключить все последующие проверки' },
+  { text: 'Log();', dispZh: 'Log()', dispEn: 'Log()', dispRu: 'Log()', zh: '动作：仅记录不拦截', en: 'Action: log only, do not block', ru: 'Действие: только записать в журнал, не блокировать' },
+  { text: 'Ban(10);', dispZh: 'Ban(分钟)', dispEn: 'Ban(minutes)', dispRu: 'Ban(минуты)', zh: '动作：拦截并临时封禁该IP，无需单独开启', en: 'Action: block and temporarily ban this IP; no separate switch required', ru: 'Действие: блокировать и временно заблокировать IP; отдельный переключатель не нужен' },
   // IP 函数
-  { text: 'IsPrivateIP(MF.SRC_IP) == false', dispZh: 'IsPrivateIP(ip)', dispEn: 'IsPrivateIP(ip)', zh: '是否为内网/回环/保留IP（按地区拦截建议配合 == false 排除内网）', en: 'Whether IP is private/loopback/reserved (use == false with geo-blocking)' },
-  { text: 'IPInRange(MF.SRC_IP, "", "")', dispZh: 'IPInRange(ip,起,止)', dispEn: 'IPInRange(ip,start,end)', zh: 'IP是否在起止区间内', en: 'IP within start-end range' },
-  { text: 'IPInRanges(MF.SRC_IP, "")', dispZh: 'IPInRanges(ip,区间...)', dispEn: 'IPInRanges(ip,ranges...)', zh: 'IP是否在多个区间/CIDR之一', en: 'IP in any range/CIDR' },
-  { text: 'IPInCIDR(MF.SRC_IP, "")', dispZh: 'IPInCIDR(ip,cidr)', dispEn: 'IPInCIDR(ip,cidr)', zh: 'IP是否在CIDR网段内', en: 'IP within CIDR' },
-  { text: 'IPEquals(MF.SRC_IP, "")', dispZh: 'IPEquals(ip1,ip2)', dispEn: 'IPEquals(ip1,ip2)', zh: '两个IP是否相等', en: 'Two IPs equal' },
+  { text: 'IsPrivateIP(MF.SRC_IP) == false', dispZh: 'IsPrivateIP(ip)', dispEn: 'IsPrivateIP(ip)', dispRu: 'IsPrivateIP(ip)', zh: '是否为内网/回环/保留IP（按地区拦截建议配合 == false 排除内网）', en: 'Whether IP is private/loopback/reserved (use == false with geo-blocking)', ru: 'Является ли IP внутренним/loopback/зарезервированным (для геоблокировки используйте == false, чтобы исключить внутренние сети)' },
+  { text: 'IPInRange(MF.SRC_IP, "", "")', dispZh: 'IPInRange(ip,起,止)', dispEn: 'IPInRange(ip,start,end)', dispRu: 'IPInRange(ip,начало,конец)', zh: 'IP是否在起止区间内', en: 'IP within start-end range', ru: 'Находится ли IP в диапазоне от начало до конец' },
+  { text: 'IPInRanges(MF.SRC_IP, "")', dispZh: 'IPInRanges(ip,区间...)', dispEn: 'IPInRanges(ip,ranges...)', dispRu: 'IPInRanges(ip,диапазоны...)', zh: 'IP是否在多个区间/CIDR之一', en: 'IP in any range/CIDR', ru: 'Находится ли IP в любом из диапазонов/CIDR' },
+  { text: 'IPInCIDR(MF.SRC_IP, "")', dispZh: 'IPInCIDR(ip,cidr)', dispEn: 'IPInCIDR(ip,cidr)', dispRu: 'IPInCIDR(ip,cidr)', zh: 'IP是否在CIDR网段内', en: 'IP within CIDR', ru: 'Находится ли IP в CIDR-подсети' },
+  { text: 'IPEquals(MF.SRC_IP, "")', dispZh: 'IPEquals(ip1,ip2)', dispEn: 'IPEquals(ip1,ip2)', dispRu: 'IPEquals(ip1,ip2)', zh: '两个IP是否相等', en: 'Two IPs equal', ru: 'Равны ли два IP' },
   // 字符串函数
-  { text: 'In(MF.METHOD, "")', dispZh: 'In(值,列表...)', dispEn: 'In(value,list...)', zh: '值是否等于列表中任意一个', en: 'Value in list' },
-  { text: 'InIgnoreCase(MF.METHOD, "")', dispZh: 'InIgnoreCase(值,列表...)', dispEn: 'InIgnoreCase(value,list...)', zh: '同 In，忽略大小写', en: 'In, case-insensitive' },
-  { text: 'ContainsAny(MF.URL, "")', dispZh: 'ContainsAny(串,子串...)', dispEn: 'ContainsAny(str,subs...)', zh: '包含任意一个子串', en: 'Contains any substring' },
-  { text: 'ContainsAnyIgnoreCase(MF.USER_AGENT, "")', dispZh: 'ContainsAnyIgnoreCase(串,子串...)', dispEn: 'ContainsAnyIgnoreCase(str,subs...)', zh: '包含任意一个(忽略大小写)', en: 'Contains any, case-insensitive' },
-  { text: 'ContainsAll(MF.URL, "")', dispZh: 'ContainsAll(串,子串...)', dispEn: 'ContainsAll(str,subs...)', zh: '同时包含全部子串', en: 'Contains all substrings' },
-  { text: 'StartsWithAny(MF.URL, "")', dispZh: 'StartsWithAny(串,前缀...)', dispEn: 'StartsWithAny(str,prefixes...)', zh: '以任意一个前缀开头', en: 'Starts with any prefix' },
-  { text: 'EndsWithAny(MF.URL, "")', dispZh: 'EndsWithAny(串,后缀...)', dispEn: 'EndsWithAny(str,suffixes...)', zh: '以任意一个后缀结尾', en: 'Ends with any suffix' },
+  { text: 'In(MF.METHOD, "")', dispZh: 'In(值,列表...)', dispEn: 'In(value,list...)', dispRu: 'In(значение,список...)', zh: '值是否等于列表中任意一个', en: 'Value in list', ru: 'Равно ли значение любому элементу списка' },
+  { text: 'InIgnoreCase(MF.METHOD, "")', dispZh: 'InIgnoreCase(值,列表...)', dispEn: 'InIgnoreCase(value,list...)', dispRu: 'InIgnoreCase(значение,список...)', zh: '同 In，忽略大小写', en: 'In, case-insensitive', ru: 'Как In, без учёта регистра' },
+  { text: 'ContainsAny(MF.URL, "")', dispZh: 'ContainsAny(串,子串...)', dispEn: 'ContainsAny(str,subs...)', dispRu: 'ContainsAny(строка,подстроки...)', zh: '包含任意一个子串', en: 'Contains any substring', ru: 'Содержит любую из подстрок' },
+  { text: 'ContainsAnyIgnoreCase(MF.USER_AGENT, "")', dispZh: 'ContainsAnyIgnoreCase(串,子串...)', dispEn: 'ContainsAnyIgnoreCase(str,subs...)', dispRu: 'ContainsAnyIgnoreCase(строка,подстроки...)', zh: '包含任意一个(忽略大小写)', en: 'Contains any, case-insensitive', ru: 'Содержит любую из подстрок без учёта регистра' },
+  { text: 'ContainsAll(MF.URL, "")', dispZh: 'ContainsAll(串,子串...)', dispEn: 'ContainsAll(str,subs...)', dispRu: 'ContainsAll(строка,подстроки...)', zh: '同时包含全部子串', en: 'Contains all substrings', ru: 'Содержит все подстроки одновременно' },
+  { text: 'StartsWithAny(MF.URL, "")', dispZh: 'StartsWithAny(串,前缀...)', dispEn: 'StartsWithAny(str,prefixes...)', dispRu: 'StartsWithAny(строка,префиксы...)', zh: '以任意一个前缀开头', en: 'Starts with any prefix', ru: 'Начинается с любого из префиксов' },
+  { text: 'EndsWithAny(MF.URL, "")', dispZh: 'EndsWithAny(串,后缀...)', dispEn: 'EndsWithAny(str,suffixes...)', dispRu: 'EndsWithAny(строка,суффиксы...)', zh: '以任意一个后缀结尾', en: 'Ends with any suffix', ru: 'Заканчивается любым из суффиксов' },
   // 数值函数
-  { text: 'IntInRange(MF.PORT, 0, 0)', dispZh: 'IntInRange(数,min,max)', dispEn: 'IntInRange(n,min,max)', zh: '整数是否在区间内', en: 'Integer within range' },
-  { text: 'IntIn(MF.PORT, 0)', dispZh: 'IntIn(数,列表...)', dispEn: 'IntIn(n,list...)', zh: '整数是否等于列表中任意一个', en: 'Integer in list' },
+  { text: 'IntInRange(MF.PORT, 0, 0)', dispZh: 'IntInRange(数,min,max)', dispEn: 'IntInRange(n,min,max)', dispRu: 'IntInRange(число,min,max)', zh: '整数是否在区间内', en: 'Integer within range', ru: 'Целое число находится в диапазоне' },
+  { text: 'IntIn(MF.PORT, 0)', dispZh: 'IntIn(数,列表...)', dispEn: 'IntIn(n,list...)', dispRu: 'IntIn(число,список...)', zh: '整数是否等于列表中任意一个', en: 'Integer in list', ru: 'Целое число равно любому элементу списка' },
   // 逻辑辅助
-  { text: 'Not()', zh: '逻辑取反', en: 'Logical NOT' },
-  { text: 'IsEmpty()', zh: '字符串是否为空', en: 'String is empty' },
-  { text: 'IsNotEmpty()', zh: '字符串是否非空', en: 'String is not empty' },
-  { text: 'LengthBetween(MF.URL, 0, 0)', dispZh: 'LengthBetween(串,min,max)', dispEn: 'LengthBetween(str,min,max)', zh: '长度是否在区间内', en: 'Length within range' },
+  { text: 'Not()', zh: '逻辑取反', en: 'Logical NOT', ru: 'Логическое НЕ' },
+  { text: 'IsEmpty()', zh: '字符串是否为空', en: 'String is empty', ru: 'Строка пуста' },
+  { text: 'IsNotEmpty()', zh: '字符串是否非空', en: 'String is not empty', ru: 'Строка не пуста' },
+  { text: 'LengthBetween(MF.URL, 0, 0)', dispZh: 'LengthBetween(串,min,max)', dispEn: 'LengthBetween(str,min,max)', dispRu: 'LengthBetween(строка,min,max)', zh: '长度是否在区间内', en: 'Length within range', ru: 'Длина находится в диапазоне' },
 ]
 // 顶层关键字
 const TOPLEVEL = [
-  { text: 'rule R00000000 "规则描述" salience 10 {\n    when\n        \n    then\n        RF.Deny();\n}', dispZh: 'rule 规则骨架', dispEn: 'rule skeleton', zh: '插入一条完整规则模板', en: 'Insert a full rule template' },
-  { text: 'when', zh: '条件开始', en: 'condition block' },
-  { text: 'then', zh: '动作开始', en: 'action block' },
-  { text: 'salience', zh: '优先级(数值越大越先命中)', en: 'priority (higher wins first)' },
-  { text: 'MF.', zh: '当前请求信息(字段/方法)', en: 'current request (fields/methods)' },
-  { text: 'RF.', zh: '规则函数与命中动作', en: 'rule functions & actions' },
+  {
+    text: 'rule R00000000 "规则描述" salience 10 {\n    when\n        \n    then\n        RF.Deny();\n}',
+    textEn: 'rule R00000000 "rule description" salience 10 {\n    when\n        \n    then\n        RF.Deny();\n}',
+    textRu: 'rule R00000000 "Описание правила" salience 10 {\n    when\n        \n    then\n        RF.Deny();\n}',
+    dispZh: 'rule 规则骨架',
+    dispEn: 'rule skeleton',
+    dispRu: 'Скелет правила',
+    zh: '插入一条完整规则模板',
+    en: 'Insert a full rule template',
+    ru: 'Вставить полный шаблон правила',
+  },
+  { text: 'when', zh: '条件开始', en: 'condition block', ru: 'начало условия' },
+  { text: 'then', zh: '动作开始', en: 'action block', ru: 'начало действия' },
+  { text: 'salience', zh: '优先级(数值越大越先命中)', en: 'priority (higher wins first)', ru: 'приоритет (чем больше число, тем раньше срабатывает)' },
+  { text: 'MF.', zh: '当前请求信息(字段/方法)', en: 'current request (fields/methods)', ru: 'информация о запросе (поля/методы)' },
+  { text: 'RF.', zh: '规则函数与命中动作', en: 'rule functions & actions', ru: 'функции правил и действия при совпадении' },
 ]
 
-// 取当前语言的显示名/解释
-function wafIsEn() {
-  const lang = String(wafLang).toLowerCase()
-  return lang.indexOf('en') === 0 || lang.indexOf('ru') === 0
+// 取当前语言的显示名/解释/插入文本
+function wafCurrentLang() {
+  const v = String(wafLang || '').toLowerCase()
+  if (v.indexOf('ru') === 0) return 'ru'
+  if (v.indexOf('en') === 0) return 'en'
+  return 'zh'
 }
 function wafDisp(it) {
-  const en = wafIsEn()
-  return (en ? it.dispEn : it.dispZh) || it.displayText || it.text
+  const lang = wafCurrentLang()
+  if (lang === 'ru') return it.dispRu || it.ru || it.text
+  if (lang === 'en') return it.dispEn || it.en || it.text
+  return it.dispZh || it.zh || it.text
 }
 function wafDesc(it) {
-  const en = wafIsEn()
-  return (en ? it.en : it.zh) || ''
+  const lang = wafCurrentLang()
+  if (lang === 'ru') return it.ru || ''
+  if (lang === 'en') return it.en || ''
+  return it.zh || ''
+}
+function wafInsertText(it) {
+  const lang = wafCurrentLang()
+  if (lang === 'ru') return it.textRu || it.textEn || it.text
+  if (lang === 'en') return it.textEn || it.text
+  return it.text
 }
 
 // 提示项渲染：名称 + 灰色解释
@@ -147,11 +169,15 @@ function wafHint(cm) {
 
   const prefix = line.slice(fromCh, end).toLowerCase()
   let matched = items.filter((it) => {
-    return it.text.toLowerCase().indexOf(prefix) === 0 || wafDisp(it).toLowerCase().indexOf(prefix) === 0
+    return (
+      wafInsertText(it).toLowerCase().indexOf(prefix) === 0 ||
+      it.text.toLowerCase().indexOf(prefix) === 0 ||
+      wafDisp(it).toLowerCase().indexOf(prefix) === 0
+    )
   })
   if (!matched.length) matched = items
   const list = matched.map((it) => ({
-    text: it.text,
+    text: wafInsertText(it),
     displayText: wafDisp(it),
     desc: wafDesc(it),
     render: renderWafHint,
@@ -184,6 +210,9 @@ export default {
       if (this.editor && nextVal !== this.editor.getValue()) {
         this.editor.setValue(nextVal)
       }
+    },
+    '$i18n.locale': function onLocaleChange(val) {
+      wafLang = val || 'zh_CN'
     },
   },
   data() {

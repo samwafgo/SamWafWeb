@@ -14,7 +14,9 @@ export interface WebhookPreset {
   contentType: string;
   headers: Array<{ key: string; value: string }>;
   bodyTemplate: string;
+  buildBodyTemplate?: (t: (key: string) => string) => string;
   urlPlaceholder?: string;
+  urlPlaceholderKey?: string;
   hintKey?: string;
 }
 
@@ -62,7 +64,9 @@ export const WEBHOOK_PRESETS: WebhookPreset[] = [
     method: 'POST',
     contentType: 'application/json',
     headers: [],
-    bodyTemplate: '{\n  "chat_id": "替换为你的ChatID",\n  "text": "{{.Title}}\\n\\n{{.Content}}"\n}',
+    bodyTemplate: '',
+    buildBodyTemplate: (t) =>
+      `{\n  "chat_id": ${JSON.stringify(t('fe.notify.webhook_telegram_chat_id_example'))},\n  "text": "{{.Title}}\\n\\n{{.Content}}"\n}`,
     urlPlaceholder: 'https://api.telegram.org/bot<BotToken>/sendMessage',
     hintKey: 'page.notify_channel.webhook_hint_telegram',
   },
@@ -73,7 +77,7 @@ export const WEBHOOK_PRESETS: WebhookPreset[] = [
     contentType: 'application/json',
     headers: [],
     bodyTemplate: '{\n  "title": "{{.Title}}",\n  "body": "{{.Content}}",\n  "group": "SamWaf"\n}',
-    urlPlaceholder: 'https://api.day.app/<你的Key>',
+    urlPlaceholderKey: 'fe.notify.webhook_bark_url_placeholder',
     hintKey: 'page.notify_channel.webhook_hint_bark',
   },
   {
@@ -86,7 +90,7 @@ export const WEBHOOK_PRESETS: WebhookPreset[] = [
       { key: 'X-Priority', value: '4' },
     ],
     bodyTemplate: '{{.Title}}\n\n{{.Content}}',
-    urlPlaceholder: 'https://ntfy.sh/<你的主题>',
+    urlPlaceholderKey: 'fe.notify.webhook_ntfy_url_placeholder',
     hintKey: 'page.notify_channel.webhook_hint_ntfy',
   },
   {

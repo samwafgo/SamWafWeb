@@ -107,7 +107,9 @@ export default Vue.extend({
       return WEBHOOK_PRESETS.find((p: any) => p.value === this.preset) || WEBHOOK_PRESETS[0];
     },
     urlPlaceholder(): string {
-      return this.currentPreset.urlPlaceholder || this.$t('page.notify_channel.webhook_placeholder');
+      const p = this.currentPreset;
+      if (p.urlPlaceholderKey) return this.$t(p.urlPlaceholderKey);
+      return p.urlPlaceholder || this.$t('page.notify_channel.webhook_placeholder');
     },
     presetHint(): string {
       return this.currentPreset.hintKey ? this.$t(this.currentPreset.hintKey) : '';
@@ -124,7 +126,11 @@ export default Vue.extend({
       this.$set(this.form, 'webhook_method', preset.method);
       this.$set(this.form, 'webhook_content_type', preset.contentType);
       this.$set(this.form, 'webhook_headers', (preset.headers || []).map((h: any) => ({ ...h })));
-      this.$set(this.form, 'webhook_body_template', preset.bodyTemplate);
+      this.$set(
+        this.form,
+        'webhook_body_template',
+        preset.buildBodyTemplate ? preset.buildBodyTemplate((key: string) => this.$t(key)) : preset.bodyTemplate,
+      );
     },
     addHeader() {
       if (this.form.webhook_headers.length >= this.maxHeaders) {
