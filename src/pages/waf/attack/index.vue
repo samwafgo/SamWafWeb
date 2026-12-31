@@ -384,13 +384,23 @@
 
 
           <template #action="{ row }">
-            <t-tag v-if="row.action === '放行'" shape="round" theme="success">{{ $t('common.defense_status.pass') }}</t-tag>
-            <t-tag v-if="row.action === '阻止'" shape="round" theme="danger">{{ $t('common.defense_status.stop') }}</t-tag>
-            <t-tag v-if="row.action === '禁止'" shape="round" theme="warning">{{ $t('common.defense_status.forbid') }}</t-tag>
-
+            <t-tag v-if="actionTagVisible(row)" shape="round" :theme="actionTheme(row.action, row.action_code)">
+              {{ actionDisplayLabel(row.action, row.action_code) }}
+            </t-tag>
           </template>
           <template #rule="{ row }">
-            <t-tag v-if="row.rule !== ''" shape="round" theme="primary" variant="outline">{{ row.rule }}</t-tag>
+            <t-tag v-if="ruleRawValue(row) !== ''" shape="round" theme="primary" variant="outline">
+              {{ ruleDisplayLabel(row.rule, row.rule_raw) }}
+            </t-tag>
+          </template>
+          <template #guest_identification="{ row }">
+            <span>{{ guestDisplayLabel(row.guest_identification) }}</span>
+          </template>
+          <template #status="{ row }">
+            <span>{{ statusDisplayLabel(row.status) }}</span>
+          </template>
+          <template #country="{ row }">
+            <span>{{ countryDisplayName(row.country || '', row.country_code) }}</span>
           </template>
           <template #log_only_mode="{ row }">
             <t-tag :theme="row.log_only_mode == '1' ? 'danger' : 'success'" variant="light-outline">
@@ -618,6 +628,17 @@ import {
   get_ui_preference_api,
   save_ui_preference_api
 } from '@/apis/uipreference';
+import { countryDisplayName } from '@/utils/countryNames';
+import {
+  actionDisplayLabel,
+  actionFilterValue,
+  actionTheme,
+  guestDisplayLabel,
+  hostDisplayLabel,
+  ruleDisplayLabel,
+  ruleRawValue,
+  statusDisplayLabel,
+} from '@/utils/wafLabels';
 
 import { CONTRACT_STATUS, CONTRACT_STATUS_OPTIONS, CONTRACT_TYPES, CONTRACT_PAYMENT_TYPES } from '@/constants';
 
@@ -1251,6 +1272,33 @@ export default Vue.extend({
     next(); // 继续后续的导航解析过程
   },
   methods: {
+    actionDisplayLabel(raw, code) {
+      return actionDisplayLabel(raw, code, String(this.$i18n.locale || ''));
+    },
+    actionTheme(raw, code) {
+      return actionTheme(raw, code);
+    },
+    actionTagVisible(row) {
+      const value = actionFilterValue(row);
+      if (!value) return false;
+      const rawAction = String(row && row.action !== undefined && row.action !== null ? row.action : '');
+      return !(value.toLowerCase() === 'other' && !rawAction.trim());
+    },
+    ruleRawValue(row) {
+      return ruleRawValue(row);
+    },
+    ruleDisplayLabel(raw, rawAlt) {
+      return ruleDisplayLabel(raw, rawAlt, String(this.$i18n.locale || ''));
+    },
+    guestDisplayLabel(raw) {
+      return guestDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
+    statusDisplayLabel(raw) {
+      return statusDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
+    countryDisplayName(raw, code) {
+      return countryDisplayName(raw, code, String(this.$i18n.locale || ''));
+    },
     // 点日志里的 IP 直接开归属查询弹窗，省得用户复制粘贴
     openIpLookup(ip) {
       if (!ip) return;
@@ -1367,7 +1415,7 @@ export default Vue.extend({
       try {
         this.persistColumnConfigLocal(columns, knownKeys);
       } catch (e) {
-        console.warn('写入本地列配置缓存失败（不影响使用）:', e);
+        console.warn(this.$t('fe.waf.attack.column_cache_write_failed'), e);
       }
     },
 
@@ -1428,7 +1476,7 @@ export default Vue.extend({
       get_ui_preference_api({ pref_name: COLUMN_PREF_NAME })
         .then((res) => {
           if (res.code !== 0) {
-            console.warn('获取服务端列配置失败:', res.msg);
+            console.warn(this.$t('common.column_config_load_failed'), res.msg);
             return;
           }
           if (res.data && res.data.id && res.data.pref_json) {
@@ -1447,7 +1495,7 @@ export default Vue.extend({
         })
         .catch((err) => {
           // 接口不可用（如后端为老版本）时保持本地缓存结果，不打扰用户
-          console.warn('获取服务端列配置异常:', err);
+          console.warn(this.$t('common.column_config_load_failed'), err);
         });
     },
 
@@ -1481,7 +1529,7 @@ export default Vue.extend({
           this.$message.success(this.$t(successKey));
         })
         .catch((error) => {
-          console.warn('同步列配置到服务端失败:', error);
+          console.warn(this.$t('common.column_config_sync_failed'), error);
           this.$message.warning(this.$t('common.column_config_sync_failed'));
         });
     },
@@ -1701,10 +1749,10 @@ export default Vue.extend({
               const nicknameDic = {};
               const realHosts = [];
               for (let i = 0; i < host_options.length; i++) {
-                this.host_dic[host_options[i].value] = host_options[i].label;
+                this.host_dic[host_options[i].value] = hostDisplayLabel(host_options[i].label);
                 nicknameDic[host_options[i].value] = host_options[i].nickname || '';
                 if (host_options[i].global_host !== 1) {
-                  realHosts.push({ value: host_options[i].value, label: host_options[i].label });
+                  realHosts.push({ value: host_options[i].value, label: hostDisplayLabel(host_options[i].label) });
                 }
               }
               this.host_nickname_dic = nicknameDic;
@@ -1860,7 +1908,7 @@ export default Vue.extend({
         host_code: row.host_code,
         mark,
         attack_type: attackType,
-        rule: row.rule,
+        rule: ruleRawValue(row),
         src_ip: row.src_ip,
         url: row.url,
       })
@@ -2084,7 +2132,7 @@ export default Vue.extend({
             return { key, success: true };
           })
           .catch(err => {
-            console.error(`加载配置项 ${key} 失败:`, err);
+            console.error(this.$t('fe.waf.attack.config_item_load_failed', { key }), err);
             return { key, success: false };
           });
       });
@@ -2095,7 +2143,7 @@ export default Vue.extend({
         if (failedItems.length === 0) {
           console.log('日志配置加载成功', this.logConfig);
         } else {
-          console.warn('部分配置项加载失败:', failedItems);
+          console.warn(this.$t('fe.waf.attack.config_items_partial_failed'), failedItems);
         }
       });
       this.$request.get('/statsysinfo', { background: true }).then(res => {
@@ -2176,7 +2224,7 @@ export default Vue.extend({
             title: item.title,
             options: item.options || '',
           }).catch(err => {
-            console.error(`保存配置项 ${key} 失败:`, err);
+            console.error(this.$t('fe.waf.attack.config_item_save_failed', { key }), err);
             throw err;
           });
         }
@@ -2190,7 +2238,7 @@ export default Vue.extend({
           this.getList("");
         })
         .catch((e) => {
-          console.error('保存日志配置失败', e);
+          console.error(this.$t('common.tips.save_failed'), e);
           this.$message.error(this.$t('common.tips.save_failed'));
         })
         .finally(() => {
@@ -2207,7 +2255,7 @@ export default Vue.extend({
           this.ipExtractFormData = res.data;
         }
       }).catch(err => {
-        console.error('获取IP提取配置失败:', err);
+        console.error(this.$t('fe.waf.attack.ip_extract_config_load_failed'), err);
       });
     },
 

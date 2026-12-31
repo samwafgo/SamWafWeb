@@ -147,7 +147,7 @@
                       :indeterminate="isGroupIndeterminate(g)"
                       @change="(val) => toggleGroup(g, val)"
                     >
-                      <strong>{{ g.title }}</strong>
+                      <strong>{{ groupTitle(g) }}</strong>
                     </t-checkbox>
                     <t-tag v-if="g.sensitive" theme="warning" variant="light" size="small">
                       {{ $t('page.config_backup.tag_sensitive') }}
@@ -162,7 +162,7 @@
                         :checked="selectedModules.includes(item.key)"
                         @change="(val) => toggleSingleModule(item.key, val)"
                       >
-                        {{ item.name }}
+                        {{ moduleName(item.key, item.name) }}
                       </t-checkbox>
                       <span class="mod-cnt">{{ item.count }}</span>
                     </div>
@@ -188,9 +188,9 @@
                       class="excluded-item"
                       :class="{ full: idx === summary.excluded_categories.length - 1 }"
                     >
-                      <div class="excluded-item-title">{{ cat.title }}</div>
-                      <div class="excluded-item-summary">{{ cat.summary }}</div>
-                      <div class="excluded-item-reason">{{ cat.reason }}</div>
+                      <div class="excluded-item-title">{{ excludedText(cat, 'title', cat.title) }}</div>
+                      <div class="excluded-item-summary">{{ excludedText(cat, 'summary', cat.summary) }}</div>
+                      <div class="excluded-item-reason">{{ excludedText(cat, 'reason', cat.reason) }}</div>
                     </div>
                   </div>
                 </t-collapse-panel>
@@ -424,7 +424,7 @@
                     />
                   </template>
                   <template #name="{ row }">
-                    <span>{{ row.name }}</span>
+                    <span>{{ moduleName(row.key, row.name) }}</span>
                     <t-tag v-if="row.sensitive" theme="warning" variant="light" size="small" style="margin-left: 6px;">
                       {{ $t('page.config_backup.tag_sensitive') }}
                     </t-tag>
@@ -474,9 +474,9 @@
               </div>
               <div class="reload-grid">
                 <div v-for="r in applyResult.reload_results" :key="r.key" class="reload-chip">
-                  <span>{{ r.name }}</span>
+                  <span>{{ reloadName(r) }}</span>
                   <t-tag :theme="r.status === 'ok' ? 'success' : 'default'" variant="light" size="small">
-                    {{ r.detail }}
+                    {{ reloadDetail(r) }}
                   </t-tag>
                 </div>
               </div>
@@ -490,7 +490,11 @@
                 rowKey="key"
                 bordered
                 size="small"
-              />
+              >
+                <template #name="{ row }">
+                  <span>{{ moduleName(row.key, row.name) }}</span>
+                </template>
+              </t-table>
 
               <t-alert
                 v-if="applyResult.apply && applyResult.apply.warnings && applyResult.apply.warnings.length > 0"
@@ -604,6 +608,16 @@ import {
   rollbackConfigBackupApi,
   deleteConfigBackupSnapshotApi,
 } from '@/apis/configbackup';
+
+// 元数据按稳定 id/key 查前端字典；已是当前语言的新后端与旧中文后端都走这里，缺失回退原始名
+// Backend ExcludedCategory has no stable id; map by original title instead of array position.
+const EXCLUDED_KEY_BY_TITLE: Record<string, string> = {
+  '1. 管理端账号、双因素认证与开放平台 Key': '0',
+  '2. 运行态会话、临时封禁与动态快照缓存': '1',
+  '3. 异步任务历史、日志标注与个人界面偏好': '2',
+  '4. 宿主机应用管理（本地进程）': '3',
+  '5. 日志库、统计库与宿主机 conf/config.yml': '4',
+};
 
 export default Vue.extend({
   name: 'ConfigBackup',
@@ -752,6 +766,26 @@ export default Vue.extend({
     this.fetchSummary();
   },
   methods: {
+    labelByKey(key: string, raw: string) {
+      return key && this.$te(key) ? this.$t(key) : raw;
+    },
+    groupTitle(g: any) {
+      return this.labelByKey(`fe.config_backup.groups.${g.id}`, g.title);
+    },
+    moduleName(key: string, raw: string) {
+      return this.labelByKey(`fe.config_backup.modules.${key}`, raw);
+    },
+    excludedText(cat: Record<string, any>, field: 'title' | 'summary' | 'reason', raw: string) {
+      const key = EXCLUDED_KEY_BY_TITLE[String(cat?.title ?? '').trim()];
+      if (!key) return raw || '';
+      return this.labelByKey(`fe.config_backup.excluded.${key}.${field}`, raw);
+    },
+    reloadName(r: Record<string, any>) {
+      return this.labelByKey(`fe.system.config_backup_reload.${r.key}`, r.name);
+    },
+    reloadDetail(r: Record<string, any>) {
+      return this.labelByKey(`fe.system.config_backup_reload_detail.${r.key}.${r.status}`, r.detail);
+    },
     onTabChange(val: string) {
       if (val === 'export' || val === 'snapshots') {
         this.fetchSummary();

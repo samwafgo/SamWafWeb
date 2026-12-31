@@ -7,7 +7,7 @@
           <t-button theme="primary" @click="handleCaServerMaintenance" style="margin-left: 15px;">
             {{ $t('page.ca_server_info.title') }}
           </t-button>
-          <span v-if="srcHostCode != ''"> {{ host_dic[srcHostCode] }} </span>
+          <span v-if="srcHostCode != ''"> {{ hostDisplayLabel(host_dic[srcHostCode] || '') }} </span>
         </div>
         <div class="right-operation-container">
           <t-form ref="form" :data="searchformData" :label-width="300" layout="inline" colon
@@ -34,7 +34,7 @@
           @page-change="rehandlePageChange" :headerAffixedTop="true">
 
           <template #host_code="{ row }">
-            <span> {{ host_dic[row.host_code] }}</span>
+            <span> {{ hostDisplayLabel(host_dic[row.host_code] || '') }}</span>
           </template>
           <template #apply_status="{ row }">
             <p>
@@ -66,8 +66,8 @@
         <t-form :data="formData" ref="form" :rules="rules" @submit="onSubmit" :labelWidth="240">
           <t-form-item :label="$t('page.sslorder.label_website')" name="host_code">
             <t-select v-model="formData.host_code" clearable :style="{ width: '480px' }" @change="changeHostCode">
-              <t-option v-for="(item, index) in host_dic" :value="index" :label="item" :key="index">
-                {{ item }}
+              <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)" :key="index">
+                {{ hostDisplayLabel(item) }}
               </t-option>
             </t-select>
           </t-form-item>
@@ -165,8 +165,8 @@
         <t-form :data="formEditData" ref="form" :rules="rules" @submit="onSubmitEdit" :labelWidth="240">
           <t-form-item :label="$t('page.sslorder.label_website')" name="host_code">
             <t-select v-model="formEditData.host_code" clearable :style="{ width: '480px' }" @change="changeHostCodeEdit">
-              <t-option v-for="(item, index) in host_dic" :value="index" :label="item" :key="index">
-                {{ item }}
+              <t-option v-for="(item, index) in host_dic" :value="index" :label="hostDisplayLabel(item)" :key="index">
+                {{ hostDisplayLabel(item) }}
               </t-option>
             </t-select>
           </t-form-item>
@@ -416,6 +416,7 @@ import {
   allhost, alldomainbyhostcode, getHostDetail
 } from '@/apis/host';
 import { get_detail_by_item_api, edit_system_config_api } from '@/apis/systemconfig';
+import { hostDisplayLabel as hostLabel } from '@/utils/wafLabels';
 import {
   wafPrivateGroupListByBelongCloudApi, wafPrivateGroupAddApi
 } from '@/apis/private_group.ts';
@@ -840,6 +841,19 @@ export default Vue.extend({
     }
   },
   methods: {
+    hostDisplayLabel(raw: any) {
+      return hostLabel(raw);
+    },
+    isGlobalHostLabel(raw: any) {
+      const s = String(raw ?? '').trim();
+      if (!s) return false;
+      return (
+        s === '全局网站:0' ||
+        s.startsWith('全局网站') ||
+        s.startsWith(hostLabel('全局网站:0')) ||
+        /^(Global site|All sites)/i.test(s)
+      );
+    },
     //初始化数据
     reloadInitData(){
         this.loadHostList().then(() => {
@@ -871,7 +885,7 @@ export default Vue.extend({
         }
       })
       .catch((e) => {
-        console.error('获取CA服务器列表失败:', e);
+        console.error('failed to load CA server list:', e);
         this.caServerList = [];
         this.$message.error(this.$t('common.tips.api_error'));
       })
@@ -936,7 +950,7 @@ export default Vue.extend({
           }
         })
         .catch((e) => {
-          console.error('删除CA服务器失败:', e);
+          console.error('failed to delete CA server:', e);
           this.$message.error(this.$t('common.tips.delete_failed'));
         });
     },
@@ -958,7 +972,7 @@ export default Vue.extend({
               }
             })
             .catch((e) => {
-              console.error('添加CA服务器失败:', e);
+              console.error('failed to add CA server:', e);
               this.$message.error(this.$t('common.tips.save_failed'));
             });
         } else {
@@ -975,7 +989,7 @@ export default Vue.extend({
               }
             })
             .catch((e) => {
-              console.error('编辑CA服务器失败:', e);
+              console.error('failed to edit CA server:', e);
               this.$message.error(this.$t('common.tips.save_failed'));
             });
         }
@@ -1020,7 +1034,7 @@ export default Vue.extend({
         }
       })
       .catch((e) => {
-        console.error('获取CA服务器列表异常:', e);
+        console.error('failed to load CA server list:', e);
         // 异常时使用默认选项
         that.sslorder_platform_type = [
           {
@@ -1058,7 +1072,7 @@ export default Vue.extend({
             }
           })
           .catch((e) => {
-            console.error('添加密钥分组失败:', e);
+            console.error('failed to add key group:', e);
             that.$message.error(that.$t('common.tips.save_failed'));
           });
       } else {
@@ -1108,7 +1122,7 @@ export default Vue.extend({
           this.$message.warning(res.msg || this.$t('common.tips.get_failed'));
         }
       }).catch(err => {
-        console.error('获取密钥分组列表失败:', err);
+        console.error('failed to load key groups:', err);
         this.$message.error(this.$t('common.tips.get_failed'));
       });
     },
@@ -1128,7 +1142,7 @@ export default Vue.extend({
         }
         this.sslHttpCheckDialogVisible = true;
       }).catch(err => {
-        console.error('获取证书文件验证方式配置失败:', err);
+        console.error('failed to load cert file verification config:', err);
         this.$message.error(this.$t('common.tips.api_error'));
       });
     },
@@ -1144,7 +1158,7 @@ export default Vue.extend({
             this.$message.error(res.msg || this.$t('common.tips.save_failed'));
           }
         }).catch(err => {
-          console.error('保存证书文件验证方式配置失败:', err);
+          console.error('failed to save cert file verification config:', err);
           this.$message.error(this.$t('common.tips.save_failed'));
         });
       }
@@ -1219,7 +1233,7 @@ export default Vue.extend({
               }
             })
             .catch((e) => {
-              console.error('删除私钥失败:', e);
+              console.error('failed to delete private key:', e);
               this.$message.error(this.$t('common.tips.delete_failed'));
             })
             .finally(() => {
@@ -1394,10 +1408,15 @@ export default Vue.extend({
             if (resdata.code === 0) {
               let host_options = resdata.data;
               for (let i = 0; i < host_options.length; i++) {
-                if (host_options[i].label == "全局网站:0") {
-                  continue
-                }
-                this.host_dic[host_options[i].value] = host_options[i].label;
+                const item = host_options[i];
+                const rawLabel = String(item.label ?? '').trim();
+                // SSL 申请不针对全局网站（兼容旧中文标签与本地化标签）
+                const isGlobal =
+                  item.global_host === 1 ||
+                  item.pre_host === '全局网站:0' ||
+                  this.isGlobalHostLabel(rawLabel);
+                if (isGlobal) continue;
+                this.host_dic[item.value] = item.label;
               }
             }
             resolve(); // 调用 resolve 表示加载完成

@@ -53,7 +53,7 @@
             </t-tooltip>
           </template>
           <template #location="{ row }">
-            <span>{{ [row.country, row.city].filter(Boolean).join(' ') || '-' }}</span>
+            <span>{{ locationText(row) }}</span>
           </template>
           <template #op="slotProps">
             <a v-if="slotProps.row.status === 1" class="t-button-link" @click="handleKick(slotProps.row)">
@@ -81,6 +81,7 @@
 <script lang="ts">
 import Vue from 'vue';
 import { prefix } from '@/config/global';
+import { countryDisplayName } from '@/utils/countryNames';
 import { wafAccessSessionListApi, wafAccessSessionKickApi, wafAccessSessionKickAllApi } from '@/apis/access';
 
 export default Vue.extend({
@@ -126,6 +127,11 @@ export default Vue.extend({
     this.getList();
   },
   methods: {
+    // 国家名按当前语言显示；旧后端给中文国名、新后端可能带 country_code，都统一走这里
+    locationText(row) {
+      const country = countryDisplayName(String(row.country || ''), row.country_code || row.countryCode);
+      return [country, row.city].filter(Boolean).join(' ') || '-';
+    },
     getContainer() {
       return document.querySelector('.tdesign-starter-layout');
     },

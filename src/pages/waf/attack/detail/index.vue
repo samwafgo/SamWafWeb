@@ -17,12 +17,12 @@
           <div class="vd-hero-main">
             <div class="vd-hero-title">
               <span class="vd-verdict-label">{{ $t('page.visit_log.detail.defense_status_step') }}</span>
-              <span class="vd-verdict">{{ detail_data.action || '—' }}</span>
-              <t-tag v-if="detail_data.rule" class="vd-rule-tag" theme="danger" variant="light"
-                :title="detail_data.rule">
-                {{ $t('page.visit_log.detail.rule_hit') }} · {{ detail_data.rule }}
+              <span class="vd-verdict">{{ actionDisplay || '—' }}</span>
+              <t-tag v-if="ruleDisplay" class="vd-rule-tag" theme="danger" variant="light"
+                :title="ruleDisplay">
+                {{ $t('page.visit_log.detail.rule_hit') }} · {{ ruleDisplay }}
               </t-tag>
-              <t-tag v-if="detail_data.rule && detail_data.log_only_mode != '0'"
+              <t-tag v-if="ruleDisplay && detail_data.log_only_mode != '0'"
                 :theme="detail_data.log_only_mode == '1' ? 'danger' : 'success'" variant="light-outline">
                 {{ $t('page.visit_log.log_only_mode') }}：{{ detail_data.log_only_mode == '1'
                   ? $t('page.visit_log.log_only_mode_on') : $t('page.visit_log.log_only_mode_off') }}
@@ -30,7 +30,7 @@
             </div>
             <div class="vd-hero-sub">
               <span v-if="detail_data.method" class="vd-method">{{ detail_data.method }}</span>
-              <span class="vd-host">{{ detail_data.host }}</span>
+              <span class="vd-host">{{ hostDisplayLabel(detail_data.host || '') }}</span>
               <span class="vd-path" :title="detail_data.url">{{ detail_data.url || '/' }}</span>
             </div>
             <div class="vd-hero-meta">
@@ -393,7 +393,7 @@
     <quick-allow-field-dialog
       :visible.sync="quickAllowDialogVisible"
       :host-code="detail_data.host_code || ''"
-      :host-name="detail_data.host || ''"
+      :host-name="hostDisplayLabel(detail_data.host || '')"
       :req-uuid="detail_data.req_uuid || ''"
       :raw-url="detail_data.url || ''"
       :match-detail="parsedMatchDetail || {}"
@@ -402,11 +402,11 @@
     <quick-skip-module-dialog
       :visible.sync="quickSkipDialogVisible"
       :host-code="detail_data.host_code || ''"
-      :host-name="detail_data.host || ''"
+      :host-name="hostDisplayLabel(detail_data.host || '')"
       :raw-url="detail_data.url || ''"
       :raw-method="detail_data.method || ''"
       :raw-header="detail_data.header || ''"
-      :rule-title="detail_data.rule || ''"
+      :rule-title="ruleRaw || detail_data.rule || ''"
       :match-module="(parsedMatchDetail && parsedMatchDetail.module) || ''"
     />
   </div>
@@ -417,6 +417,15 @@ import { LogoAndroidIcon, SecuredFilledIcon, ShieldErrorFilledIcon, ErrorTriangl
 import { wafIPBlockAddApi } from '@/apis/ipblock';
 import { getHeaderCopyDetail, geWebLogDetail } from '@/apis/waflog/attacklog';
 import { get_detail_by_item_api, edit_system_config_api } from '@/apis/systemconfig';
+import { countryDisplayName } from '@/utils/countryNames';
+import {
+  actionDisplayLabel,
+  actionKind,
+  hostDisplayLabel,
+  ruleDisplayLabel,
+  ruleRawValue,
+  statusDisplayLabel,
+} from '@/utils/wafLabels';
 import QuickAllowFieldDialog from '../components/QuickAllowFieldDialog.vue';
 import QuickSkipModuleDialog from '../components/QuickSkipModuleDialog.vue';
 
@@ -498,12 +507,24 @@ export default {
       const d = this.detail_data || {};
       return !d.header && !d.cookies && !d.body && !d.post_form && !d.res_header && !d.res_body;
     },
+    ruleRaw(): string {
+      return ruleRawValue(this.detail_data);
+    },
+    ruleDisplay(): string {
+      return ruleDisplayLabel(this.detail_data.rule, this.detail_data.rule_raw, String(this.$i18n.locale || ''));
+    },
+    actionDisplay(): string {
+      return actionDisplayLabel(this.detail_data.action, this.detail_data.action_code, String(this.$i18n.locale || ''));
+    },
+    actionKindValue(): string {
+      return actionKind(this.detail_data.action, this.detail_data.action_code);
+    },
     isOwaspRule(): boolean {
-      const rule = this.detail_data.rule || '';
+      const rule = this.ruleRaw || this.detail_data.rule || '';
       return rule.startsWith('OWASP:');
     },
     owaspRuleId(): string {
-      const rule = this.detail_data.rule || '';
+      const rule = this.ruleRaw || this.detail_data.rule || '';
       const m = rule.match(/^OWASP:(\d+)/);
       return m ? m[1] : '';
     },
@@ -511,9 +532,8 @@ export default {
       return this.isOwaspRule && this.owaspRuleId === '0';
     },
     canQuickSkipModule(): boolean {
-      const a = this.detail_data.action || '';
       const hostCode = this.detail_data.host_code || '';
-      return !!hostCode && (a === '阻止' || a === '禁止');
+      return !!hostCode && (this.actionKindValue === 'block' || this.actionKindValue === 'forbid');
     },
     parsedMatchDetail(): any {
       const raw = this.detail_data && this.detail_data.match_detail;
@@ -544,10 +564,10 @@ export default {
     // 只有个别提前返回的异常路径会残留）、阻止（检测命中被拦截）、禁止（闸门类拒绝）、
     // 客户端断开（代理过程中访客主动断开）；记录不存在时还可能为空串。
     verdictTheme(): string {
-      const a = this.detail_data.action || '';
-      if (a === '放行' || a === '通过') return 'success';
-      if (a === '阻止' || a === '禁止') return 'error';
-      if (a === '客户端断开') return 'warning';
+      const kind = this.actionKindValue;
+      if (kind === 'pass') return 'success';
+      if (kind === 'block' || kind === 'forbid') return 'error';
+      if (kind === 'close') return 'warning';
       return 'default';
     },
     verdictTagTheme(): string {
@@ -563,7 +583,7 @@ export default {
     // 响应状态文案：后端 status 如 "200 OK" / 403 等
     statusChip(): string {
       const d = this.detail_data;
-      if (d.status) return String(d.status);
+      if (d.status) return statusDisplayLabel(String(d.status), String(this.$i18n.locale || ''));
       if (d.status_code) return String(d.status_code);
       return '';
     },
@@ -581,13 +601,15 @@ export default {
     // 关键指标带
     kpis(): any[] {
       const d = this.detail_data;
-      const region = [d.country, d.province, d.city].filter(Boolean).join(' ') || '—';
+      const locale = String(this.$i18n.locale || '');
+      const country = countryDisplayName(d.country || '', d.country_code || '', locale);
+      const region = [country, d.province, d.city].filter(Boolean).join(' ') || '—';
       const len = Number(d.content_length) || 0;
       return [
         {
           key: 'action',
           label: this.$t('page.visit_log.detail.defense_status_step'),
-          value: d.action || '—',
+          value: this.actionDisplay || '—',
           theme: this.verdictTheme,
           valueColor: true,
         },
@@ -595,7 +617,7 @@ export default {
           key: 'status',
           label: this.$t('page.visit_log.response_code'),
           value: d.status_code ? String(d.status_code) : '—',
-          sub: d.status || '',
+          sub: d.status ? statusDisplayLabel(String(d.status), locale) : '',
           theme: this.statusTheme === 'default' ? 'brand' : this.statusTheme,
           valueColor: true,
         },
@@ -670,13 +692,13 @@ export default {
         },
         {
           title: this.$t('page.visit_log.detail.detection_time'),
-          value: d.rule ? `${this.$t('page.visit_log.detail.rule_hit')}：${d.rule}` : this.$t('page.visit_log.detail.not_hit'),
-          muted: !d.rule,
-          theme: d.rule ? 'error' : 'success',
+          value: this.ruleDisplay ? `${this.$t('page.visit_log.detail.rule_hit')}：${this.ruleDisplay}` : this.$t('page.visit_log.detail.not_hit'),
+          muted: !this.ruleDisplay,
+          theme: this.ruleDisplay ? 'error' : 'success',
         },
         {
           title: this.$t('page.visit_log.detail.defense_status_step'),
-          tag: { text: d.action || '—', theme: this.verdictTagTheme },
+          tag: { text: this.actionDisplay || '—', theme: this.verdictTagTheme },
           theme: this.verdictTheme,
         },
         {
@@ -735,6 +757,9 @@ export default {
     document.removeEventListener('scroll', this.dismissSel, true);
   },
   methods: {
+    hostDisplayLabel(raw) {
+      return hostDisplayLabel(raw, String(this.$i18n.locale || ''));
+    },
     goToOwaspRule() {
       this.$router.push({
         path: '/sys/OwaspManage',

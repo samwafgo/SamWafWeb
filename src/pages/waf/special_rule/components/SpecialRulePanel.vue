@@ -357,6 +357,7 @@
 <script lang="ts">
 import Vue from 'vue';
 import { allhost } from '@/apis/host';
+import { hostDisplayLabel } from '@/utils/wafLabels';
 import {
   wafSpecialRuleListApi,
   wafSpecialRuleSaveApi,
@@ -540,6 +541,9 @@ export default Vue.extend({
         }
       },
     },
+    '$i18n.locale': function onLocaleChange() {
+      this.loadRules();
+    },
   },
   created() {
     if (!this.lockedSite) {
@@ -547,15 +551,27 @@ export default Vue.extend({
     }
   },
   methods: {
+    // Old backend labels the global site as 全局网站:0; new backend may send it localized.
+    isGlobalHost(h: any): boolean {
+      if (!h) return true;
+      if (h.global_host === 1 || h.pre_host === '全局网站:0') return true;
+      const lbl = String(h.label || '').trim();
+      if (!lbl) return false;
+      const globalLabel = hostDisplayLabel('全局网站:0');
+      return (
+        lbl === '全局网站:0' ||
+        lbl.startsWith('全局网站') ||
+        (!!globalLabel && (lbl === globalLabel || lbl.startsWith(globalLabel))) ||
+        /^(Global site|All sites)/i.test(lbl)
+      );
+    },
     async loadHosts() {
       try {
         const res: any = await allhost({});
         if (res && res.code === 0 && Array.isArray(res.data)) {
-          this.hostOptions = res.data.filter((h: any) => {
-            if (!h || !h.value || h.value === '0') return false;
-            const lbl = String(h.label || '');
-            return lbl !== '全局网站:0' && !lbl.startsWith('全局网站');
-          });
+          this.hostOptions = res.data
+            .filter((h: any) => h && h.value && h.value !== '0' && !this.isGlobalHost(h))
+            .map((h: any) => ({ value: h.value, label: hostDisplayLabel(h.label || '') }));
         }
       } catch (e) {
         // ignore

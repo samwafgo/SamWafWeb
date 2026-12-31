@@ -1,4 +1,5 @@
 import Vue from 'vue';
+import i18n from '@/i18n';
 
 export interface msgDataItem {
   message_id: string;
@@ -27,14 +28,67 @@ export const GUARD_MESSAGE_TYPES = [
   '统一访问认证',
 ];
 
+// 以下是后端 WebSocket 推送的 raw message_type（用于匹配，勿改值），
+// 显示时通过 fe.notification.type_* 按界面语言本地化。
+export const MESSAGE_TYPE_KEYS: Record<string, string> = {
+  命中保护规则: 'fe.notification.type_rule_hit',
+  攻击告警: 'fe.notification.type_attack_alert',
+  IP封禁通知: 'fe.notification.type_ip_ban',
+  主机防爆破封禁: 'fe.notification.type_host_bruteforce_ban',
+  登录来源变化: 'fe.notification.type_login_source_changed',
+  用户登录: 'fe.notification.type_user_login',
+  统一访问认证: 'fe.notification.type_access_auth',
+  连接异常: 'fe.notification.type_connection_error',
+  WAF周报: 'fe.notification.type_weekly_report',
+  SSL证书过期提醒: 'fe.notification.type_ssl_expire',
+  系统错误: 'fe.notification.type_system_error',
+  导出结果: 'fe.notification.type_export_result',
+  日志导出任务: 'fe.notification.type_log_export_task',
+  升级结果: 'fe.notification.type_upgrade_result',
+  信息通知: 'fe.notification.type_info_notice',
+  实时安全动态: 'fe.notification.type_live_incident',
+  系统统计信息: 'fe.notification.type_system_stats',
+  操作通知: 'fe.notification.type_operation_notice',
+};
+
+// 兼容后端改发 code 或已本地化显示名的情况
+const MESSAGE_TYPE_KEY_BY_CODE: Record<string, string> = {
+  rule_trigger: 'fe.notification.type_rule_hit',
+  attack_info: 'fe.notification.type_attack_alert',
+  ip_ban: 'fe.notification.type_ip_ban',
+  user_login: 'fe.notification.type_user_login',
+  manage_login_abnormal: 'fe.notification.type_login_source_changed',
+  access_login: 'fe.notification.type_access_auth',
+  access_abnormal: 'fe.notification.type_access_auth',
+  weekly_report: 'fe.notification.type_weekly_report',
+  ssl_expire: 'fe.notification.type_ssl_expire',
+  system_error: 'fe.notification.type_system_error',
+  operation_notice: 'fe.notification.type_operation_notice',
+  live_incident_start: 'fe.notification.type_live_incident',
+  live_incident_recover: 'fe.notification.type_live_incident',
+};
+
+export function messageTypeLabelKey(raw: string): string {
+  const s = String(raw ?? '');
+  if (!s) return '';
+  if (MESSAGE_TYPE_KEYS[s]) return MESSAGE_TYPE_KEYS[s];
+  if (MESSAGE_TYPE_KEY_BY_CODE[s]) return MESSAGE_TYPE_KEY_BY_CODE[s];
+  const keys = Array.from(new Set(Object.values(MESSAGE_TYPE_KEYS)));
+  const locales = ['zh_CN', 'en_US', 'ru_RU'];
+  return keys.find((key) => locales.some((locale) => i18n.t(key, locale, {}) === s)) || '';
+}
+
+const GUARD_LABEL_KEYS = new Set(GUARD_MESSAGE_TYPES.map((raw) => MESSAGE_TYPE_KEYS[raw]).filter(Boolean));
+
 export const CATEGORY_GUARD = 'guard';
 export const CATEGORY_SYSTEM = 'system';
 
 export function categoryOf(item: msgDataItem): string {
-  return GUARD_MESSAGE_TYPES.indexOf(item && item.message_type) !== -1 ? CATEGORY_GUARD : CATEGORY_SYSTEM;
+  const key = messageTypeLabelKey(item && item.message_type);
+  return key && GUARD_LABEL_KEYS.has(key) ? CATEGORY_GUARD : CATEGORY_SYSTEM;
 }
 
-// 本地消息的 message_type，同时也是铃铛里显示的副标题
+// 本地消息的 message_type（用于同内容合并），显示时映射到 fe.notification.type_connection_error
 export const LOCAL_TYPE_NET = '连接异常';
 
 // 定义的state初始值

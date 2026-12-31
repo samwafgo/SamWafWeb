@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import * as echarts from 'echarts/core';
+import i18n from '@/i18n';
 import { getChartListColor } from '@/utils/color';
 import { getRandomArray } from '@/utils/charts';
 
@@ -383,7 +384,7 @@ export function getPieChartDataSet({
     },
     series: [
       {
-        name: '占比',
+        name: i18n.t('fe.dashboard.share'),
         type: 'pie',
         radius: ['58%', '74%'],
         center: ['50%', '46%'],

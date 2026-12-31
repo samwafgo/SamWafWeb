@@ -118,12 +118,17 @@ function period(kind, date) {
 export default {
   name: 'SecurityReport',
   data() { return {
-    config: defaults(), tab: 'settings', kinds: ['daily', 'weekly', 'monthly'], languages: [{ value: 'zh-CN', label: '中文' }, { value: 'en-US', label: 'English' }],
+    config: defaults(), tab: 'settings', kinds: ['daily', 'weekly', 'monthly'],
     allowed: false, denied: false, configLoading: false, configError: '', saving: false, timezone: '', timezoneOffset: null, serverTime: 0, serverReceivedAt: 0,
     tasks: [], pagination: { current: 1, pageSize: 20, total: 0 }, listLoading: false, listError: '', timer: null, alive: false, generation: 0, listSequence: 0,
     createVisible: false, createForm: { kind: 'daily', date: '' }, createError: '', creating: false, busy: '', previewUrl: '',
   }; },
   computed: {
+    // Report document language is independent of UI locale: backend report generator accepts only zh-CN/en-US (wafreport/config.go).
+    languages() { return [
+      { value: 'zh-CN', label: this.$t('fe.report.lang_zh') },
+      { value: 'en-US', label: this.$t('fe.report.lang_en') },
+    ]; },
     columns() { return [
       { colKey: 'kind', title: this.tr('kind'), width: 220 }, { colKey: 'range', title: this.tr('range'), width: 200 },
       { colKey: 'status', title: this.tr('status'), width: 240 }, { colKey: 'created', title: this.tr('created'), width: 220 },

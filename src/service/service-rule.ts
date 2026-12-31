@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+
 export const RULE = {
   is_manual_rule:"1",
   rule_status: 1,
@@ -6,8 +8,9 @@ export const RULE = {
   rule_action_skips: [], //放行时跳过的检测模块 如 ["CC","AI"]，["ALL"]表示全部
   rule_base: {
     salience: 10,
-    rule_name: "规则名称",
-    rule_domain_code: "请选择网站",
+    // UI 仍保留输入/选择能力；新建时的默认占位按当前界面语言显示
+    rule_name: i18n.t('fe.ui.rule.default_name'),
+    rule_domain_code: i18n.t('fe.ui.rule.select_host'),
   },
   rule_condition: {
     relation_detail: [ 

@@ -124,21 +124,16 @@ export default Vue.extend({
       changePwdReason: '',
       /**语言问题**/
       langValue:"zh_CN",
-      langOptions: [
-        {
-          value: "zh_CN",
-          label: "中文"
-        },
-        {
-          value: "en_US",
-          label: "English"
-        },
-        {
-          value: "ru_RU",
-          label: "Русский"
-        },
-      ]
     };
+  },
+  computed: {
+    langOptions() {
+      return [
+        { value: 'zh_CN', label: this.$t('fe.language.zh') },
+        { value: 'en_US', label: this.$t('fe.language.en') },
+        { value: 'ru_RU', label: this.$t('fe.language.ru') },
+      ];
+    },
   },
   beforeDestroy() {
     clearInterval(this.intervalTimer);
